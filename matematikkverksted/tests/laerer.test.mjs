@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {matrise, oppdragSide, arkSide, laererSide, monterLaerer} from '../dist/laerer.js';
+import {ARK_VERSJON, byggArkToken, lesArkvalg, matrise, oppdragSide, arkSide, laererSide, monterLaerer} from '../dist/laerer.js';
 import {kapitler} from '../dist/innhold.js';
 
 const require = createRequire(import.meta.url);
 const katex = require('../dist/vendor/katex/katex.min.js');
 globalThis.window = {katex};
-const ids = kapitler.flatMap(k=>k.leksjoner.map((_,i)=>k.id+'/'+(i+1)));
+const ids = kapitler.flatMap(k=>k.leksjoner.map(l=>l.ferdighetId));
+const stabileLeksjonIder = kapitler.flatMap(k=>k.leksjoner.map(l=>l.nokkel));
 const ferdigheter = ids.map(id=>({
   id, kort:id, utforsk:'Utforsk et eksempel.', maal:[1],
   lag(nivaa,seed){return {sporsmal:'Regn ut $2+'+seed+'$.', losning:'Summen er '+(2+seed)+'.', variant:seed};}
@@ -16,7 +17,7 @@ const ferdigheter = ids.map(id=>({
 test('Alle læreplanrader lenker til eksisterende leksjoner og faglig vurderbare oppdrag',()=>{
   const html = matrise();
   assert.equal((html.match(/<th scope="row">/g)||[]).length,14);
-  for (const [,id] of html.matchAll(/href="#leksjon\/([^"]+)"/g)) assert.ok(ids.includes(id),id);
+  for (const [,id] of html.matchAll(/href="#leksjon\/([^"]+)"/g)) assert.ok(stabileLeksjonIder.includes(id),id);
   const oppdragIds = [...new Set([...html.matchAll(/href="#oppdrag\/([^"]+)"/g)].map(([,id])=>id))];
   assert.equal(oppdragIds.length,9);
   for (const id of oppdragIds) {
@@ -39,22 +40,40 @@ test('Kontroll av numeriske resultater i tverrfaglige oppdrag',()=>{
   for (const x of [-3,-1,0,2,3,4]) assert.ok((x-2)*(x**2-2*x-3) === x**3-4*x**2+x+6);
 });
 
-test('Delte ark gir samme oppgaver på nytt, med tre ulike oppgaver og åpne oppfølgingsspørsmål',()=>{
-  const t = 'o~1~7~likninger-1';
-  const a = arkSide(t,ferdigheter);
-  assert.equal(a,arkSide(t,ferdigheter));
-  assert.match(a,/Summen er 9\./);
-  assert.match(a,/Summen er 10\./);
-  assert.match(a,/Summen er 11\./);
-  assert.match(a,/Utforsk et eksempel/);
+test('Delte ark gir samme oppgaver på nytt, med støtte for både eldre (v1) og versjonerte (v2) tokens',()=>{
+  const gammel = 'o~1~7~likninger-1';
+  const ny = byggArkToken({modus:'o',nivaa:1,seed:7,ids:['likninger/1']});
+  assert.equal(ny, `v${ARK_VERSJON}~o~1~7~likninger-1`);
+  assert.equal(lesArkvalg(gammel,ferdigheter).v, 1);
+  assert.equal(lesArkvalg(ny,ferdigheter).v, 2);
+  assert.equal(lesArkvalg('v1~o~1~7~likninger-1',ferdigheter).v, 1);
+
+  const a = arkSide(gammel,ferdigheter);
+  const a2 = arkSide(ny,ferdigheter);
+  assert.equal(a,arkSide(gammel,ferdigheter));
+  assert.match(a,/data-ark-versjon="1"/);
+  assert.match(a2,/data-ark-versjon="2"/);
+  for (const html of [a, a2]) {
+    assert.match(html,/Summen er 9\./);
+    assert.match(html,/Summen er 10\./);
+    assert.match(html,/Summen er 11\./);
+    assert.match(html,/Utforsk et eksempel/);
+  }
   const k = arkSide('k~2~3~likninger-1.derivasjon-1.algebra-2',ferdigheter);
-  for (const id of ['likninger/1','derivasjon/1','algebra/2']) assert.ok(k.includes(id));
-  assert.match(k,/Egenvurdering/);
-  assert.doesNotMatch(k,/Ukjent/);
+  const k2 = arkSide('v2~k~2~3~likninger-1.derivasjon-1.algebra-2',ferdigheter);
+  for (const html of [k, k2]) {
+    for (const id of ['likninger/1','derivasjon/1','algebra/2']) assert.ok(html.includes(id));
+    assert.match(html,/Egenvurdering/);
+    assert.doesNotMatch(html,/Ukjent/);
+  }
 });
 
-test('Ukjente ark, gjentatte ferdigheter, prototypenavn og HTML håndteres',()=>{
-  for (const token of ['o~0~-1~algebra-1','o~7~0~algebra-1','k~1~2~algebra-1.algebra-1.algebra-2','o~0~1~nei','<script>','o~1~2~algebra-1~']) {
+test('Ukjente ark, ugyldige versjoner, gjentatte ferdigheter, prototypenavn og HTML håndteres',()=>{
+  for (const token of [
+    'o~0~-1~algebra-1','o~7~0~algebra-1','k~1~2~algebra-1.algebra-1.algebra-2','o~0~1~nei','<script>','o~1~2~algebra-1~',
+    'v0~o~1~7~algebra-1','v99~o~1~7~algebra-1','vX~o~1~7~algebra-1','v2~o~1~7'
+  ]) {
+    assert.equal(lesArkvalg(token,ferdigheter), null, token);
     assert.match(arkSide(token,ferdigheter), /Ukjent arbeidsark/);
   }
   for (const id of ['constructor','__proto__','<script>']) assert.match(oppdragSide(id),/Ukjent oppdrag/);
@@ -83,10 +102,10 @@ test('Øktbygger gir validerte lenker og kan styre lokal veiledning',()=>{
   let av = false;
   monterLaerer(root,{ferdigheter,settVeiledning:v=>{av=!v;}});
   assert.match(elements.links.innerHTML,/#tren\/likninger\/1\/0/);
-  assert.match(elements.links.innerHTML,/#ark\/o~0~1~likninger-1/);
+  assert.match(elements.links.innerHTML,/#ark\/v2~o~0~1~likninger-1/);
   form.elements.modus.value='k';
   form.handlers.change();
-  assert.match(elements.links.innerHTML,/#ark\/k~0~1~likninger-1.algebra-2.funksjoner-1/);
+  assert.match(elements.links.innerHTML,/#ark\/v2~k~0~1~likninger-1.algebra-2.funksjoner-1/);
   form.elements.to.value='likninger/1';
   form.handlers.change();
   assert.equal(elements.links.innerHTML,'');

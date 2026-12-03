@@ -226,11 +226,64 @@ export const books = [
 {tittel:'Anvendt matematikk',id:'AM',url:AM,oppgaver:'https://openmath.online/books/pdf/losf_am.pdf'}
 ];
 
-const adapted = (oppgave, kilde) => ({...oppgave, kilde});
-kapitler[0].leksjoner[2].oppgaver.push(adapted(o('Anvendelse','Skriv $9x^{2} + 30x + 25$ som kvadratet av et førstegradsuttrykk. Kontroller ved å gange ut.','Finn kvadratrøttene av første og siste ledd.','$9x^{2} + 30x + 25 = (3x + 5)^{2}$, fordi kryssleddet er $2 \\cdot 3x \\cdot 5 = 30x$.'),ref('TM','oppgave 2.1.2, med nye tall',42)));
-kapitler[4].leksjoner[1].oppgaver.push(adapted(o('Fordypning','Vis at når $P(x)$ deles på $x - a$, kan resten avgjøres uten å kjenne kvotienten. Bruk resultatet på $P(x) = 3x^{3} - x + 4$ og $a = -1$.','Sett $x = a$ inn i $P(x) = (x - a)Q(x) + R$.','$P(a) = R$, siden produktleddet blir null. $P(-1) = -3 + 1 + 4 = 2$.'),ref('TM','§ 2.6, med nytt eksempel',41)));
-kapitler[5].leksjoner[0].oppgaver.push(adapted(o('Anvendelse','Bruk differansekvotienten til å finne $f\'(-2)$ for $f(x) = x^{2}$. Kontroller med en derivasjonsregel.','Regn ut $(-2 + h)^{2} - (-2)^{2}$ før du deler på $h$.','Kvotienten er $\\frac{-4h + h^{2}}{h}= -4 + h$ for $h \\ne 0$. Grensen er $-4$. Regelen $f\'(x) = 2x$ gir også $-4$.'),ref('TM','§ 6.1, eksempel 1 med ny x-verdi',133)));
-kapitler[6].leksjoner[1].oppgaver.push(adapted(o('Fordypning','I $ABC$ er $A = 120^{\\circ},\\, B = 30^{\\circ}$ og $a = 6$. Finn $b$ eksakt og kontroller med et overslag.','Bruk $\\sin 30^{\\circ} =\\frac{1}{2}$ og $\\sin 120^{\\circ} =\\frac{\\sqrt{3}}{2}$.','$b = 6\\frac{\\sin 30^{\\circ}}{\\sin 120^{\\circ}}= 2\\sqrt{3} \\approx 3{,}46$. Den ligger mot en mindre vinkel enn $a$, så $b < a$.'),ref('TM','§ 3.3, eksempel med nye data',61)));
+const adapted = (id, oppgave, kilde) => ({...oppgave, id, kilde});
+kapitler[0].leksjoner[2].oppgaver.push(adapted('tilpasset', o('Anvendelse','Skriv $9x^{2} + 30x + 25$ som kvadratet av et førstegradsuttrykk. Kontroller ved å gange ut.','Finn kvadratrøttene av første og siste ledd.','$9x^{2} + 30x + 25 = (3x + 5)^{2}$, fordi kryssleddet er $2 \\cdot 3x \\cdot 5 = 30x$.'),ref('TM','oppgave 2.1.2, med nye tall',42)));
+kapitler[4].leksjoner[1].oppgaver.push(adapted('tilpasset', o('Fordypning','Vis at når $P(x)$ deles på $x - a$, kan resten avgjøres uten å kjenne kvotienten. Bruk resultatet på $P(x) = 3x^{3} - x + 4$ og $a = -1$.','Sett $x = a$ inn i $P(x) = (x - a)Q(x) + R$.','$P(a) = R$, siden produktleddet blir null. $P(-1) = -3 + 1 + 4 = 2$.'),ref('TM','§ 2.6, med nytt eksempel',41)));
+kapitler[5].leksjoner[0].oppgaver.push(adapted('tilpasset', o('Anvendelse','Bruk differansekvotienten til å finne $f\'(-2)$ for $f(x) = x^{2}$. Kontroller med en derivasjonsregel.','Regn ut $(-2 + h)^{2} - (-2)^{2}$ før du deler på $h$.','Kvotienten er $\\frac{-4h + h^{2}}{h}= -4 + h$ for $h \\ne 0$. Grensen er $-4$. Regelen $f\'(x) = 2x$ gir også $-4$.'),ref('TM','§ 6.1, eksempel 1 med ny x-verdi',133)));
+kapitler[6].leksjoner[1].oppgaver.push(adapted('tilpasset', o('Fordypning','I $ABC$ er $A = 120^{\\circ},\\, B = 30^{\\circ}$ og $a = 6$. Finn $b$ eksakt og kontroller med et overslag.','Bruk $\\sin 30^{\\circ} =\\frac{1}{2}$ og $\\sin 120^{\\circ} =\\frac{\\sqrt{3}}{2}$.','$b = 6\\frac{\\sin 30^{\\circ}}{\\sin 120^{\\circ}}= 2\\sqrt{3} \\approx 3{,}46$. Den ligger mot en mindre vinkel enn $a$, så $b < a$.'),ref('TM','§ 3.3, eksempel med nye data',61)));
+
+const stabileLeksjonIder = {
+  algebra: ['potenser-rotter', 'uttrykk-identiteter', 'kvadratsetningene'],
+  likninger: ['lineaere-formler', 'likningssystemer', 'ulikheter-fortegn'],
+  andregrad: ['andregradslikninger', 'parabler-ekstremalpunkt', 'andregradsulikheter'],
+  funksjoner: ['grafer-lineaere', 'polynom-rasjonale', 'eksponential-potens'],
+  polynomdivisjon: ['divisjonsalgoritmen', 'rest-faktorer', 'funksjonsdrofting'],
+  derivasjon: ['vekstfart', 'derivasjonsregler', 'funksjonsdrofting-optimering'],
+  trigonometri: ['sinus-cosinus-tangens', 'trekantsetningene', 'sammensatte-trekanter'],
+  modellering: ['tekst-til-modell', 'data-residualer', 'programmering-numerisk']
+};
+const standardOppgaveIder = ['grunn', 'anvendelse', 'fordypning'];
+
+export const gammelTilNyLeksjon = new Map();
+export const gammelTilNyOppgave = new Map();
+export const leksjonPerNokkel = new Map();
+export const leksjonPerFerdighet = new Map();
+
+for (const kap of kapitler) {
+  const idListe = stabileLeksjonIder[kap.id] || [];
+  kap.leksjoner.forEach((les, i) => {
+    const id = les.id || idListe[i] || `leksjon-${i + 1}`;
+    const gammelNokkel = `${kap.id}/${i + 1}`;
+    const nokkel = `${kap.id}/${id}`;
+    les.id = id;
+    les.nokkel = nokkel;
+    les.ferdighetId = gammelNokkel;
+    les.gammelNokkel = gammelNokkel;
+    gammelTilNyLeksjon.set(gammelNokkel, nokkel);
+    leksjonPerNokkel.set(nokkel, les);
+    leksjonPerFerdighet.set(gammelNokkel, les);
+
+    les.oppgaver.forEach((opp, j) => {
+      const oppId = opp.id || standardOppgaveIder[j] || `oppgave-${j + 1}`;
+      const gammelOppNokkel = `${gammelNokkel}/${j + 1}`;
+      const oppNokkel = `${nokkel}/${oppId}`;
+      opp.id = oppId;
+      opp.nokkel = oppNokkel;
+      opp.gammelNokkel = gammelOppNokkel;
+      gammelTilNyOppgave.set(gammelOppNokkel, oppNokkel);
+    });
+  });
+}
+
+export function normaliserLeksjonNokkel(verdi) {
+  if (typeof verdi !== 'string' || !verdi) return '';
+  return gammelTilNyLeksjon.get(verdi) || verdi;
+}
+
+export function normaliserOppgaveNokkel(verdi) {
+  if (typeof verdi !== 'string' || !verdi) return '';
+  return gammelTilNyOppgave.get(verdi) || verdi;
+}
 
 const fig = new Intl.NumberFormat('nb-NO',{maximumFractionDigits:2});
 const rand = (a,b) => a + Math.floor(Math.random()*(b-a+1));

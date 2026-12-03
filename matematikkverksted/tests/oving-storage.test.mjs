@@ -106,3 +106,40 @@ test('angir hva alle lenkede forkunnskaper brukes til', async () => {
   for (const f of page.ferdigheter) for (const id of f.krav)
     assert.ok(f.kravGrunn[id],`${f.id} → ${id}`);
 });
+
+test('overgang fra kartlegging starter på anbefalt oppgave og beholder adaptiv #tren', async () => {
+  stored.clear();
+  global.window.scrollTo = () => {};
+  global.location = { hash: '#kartlegging' };
+  const page = await load();
+  page.seRute('kartlegging', '', null);
+
+  const listeners = new Map();
+  const root = {
+    focus() {},
+    querySelector(selector) {
+      return { addEventListener: (event, cb) => listeners.set(selector + event, cb), focus() {} };
+    },
+    querySelectorAll() { return []; }
+  };
+  const renderDiag = () => {
+    listeners.clear();
+    page.bindOving(root, 'kartlegging', '', null, renderDiag);
+  };
+  renderDiag();
+  listeners.get('[data-diag-start]click')();
+
+  // Hopp over inntil kartleggingen er ferdig
+  for (let i = 0; i < 6 && !page.diagSide().includes('data-diag-apply'); i++) {
+    listeners.get('[data-skip]click')();
+  }
+  assert.match(page.diagSide(), /data-diag-apply/);
+  listeners.get('[data-diag-apply]click')();
+
+  assert.equal(global.location.hash, '#tren');
+  const startOppgave = state().active;
+  assert.ok(startOppgave?.id);
+  // Navigasjon til #tren uten låst fokus/nivå skal bevare den klargjorte startoppgaven
+  page.seRute('tren', '', null);
+  assert.equal(state().active.ref, startOppgave.ref);
+});

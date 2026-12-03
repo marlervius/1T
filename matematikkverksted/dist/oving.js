@@ -1,9 +1,10 @@
 import {ferdigheterA} from './oving-a.js';
 import {ferdigheterB} from './oving-b.js';
 import {grunnlag,supplerEldreGrunnlag} from './grunnlag.js';
-import {kapitler} from './innhold.js';
-import {vurder,statusFor,anbefal} from './motor.js';
+import {kapitler,leksjonPerFerdighet} from './innhold.js';
+import {vurder,statusFor,anbefal,nesteKartlegging} from './motor.js';
 import {escapeHtml as e,mathHtml} from './matematikk.js';
+import {tallinjeMarkup} from './tallinje.js';
 const basiskrav = {'algebra/1':['grunnlag/1'],'algebra/2':['grunnlag/2'],'likninger/1':['grunnlag/1','grunnlag/2'],'funksjoner/1':['grunnlag/4'],'funksjoner/2':['grunnlag/3']};
 const kravGrunn = {
   'grunnlag/2': {'grunnlag/1':'Fortegn avgjør hva som skjer med hvert ledd når du ganger med et negativt tall.'},
@@ -67,8 +68,9 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
   let veiledning = true;
   let active = null;
   let diag = null;
+  let diagStartKlar = false;
   let observedRoute = '';
-  const diagIds = ['grunnlag/1','grunnlag/2','grunnlag/4','algebra/2','likninger/1'];
+  const diagMaks = 6;
   const veier = ['Ekstra støtte','Ordinær vei','Ekstra utfordring'];
   const format = {
     tall:'Skriv et tall. Du kan bruke desimalkomma eller brøk.',
@@ -110,7 +112,7 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
     catch { lagring=false; }
   }
   function nullstillOving() {
-    logg=[]; active=null; diag=null; observedRoute=''; veiledning=true;
+    logg=[]; active=null; diag=null; diagStartKlar=false; observedRoute=''; veiledning=true;
     try { localStorage.removeItem(storageKey); } catch { lagring=false; }
   }
   function settVeiledning(on) { hent(); veiledning=!!on; skriv(); }
@@ -141,7 +143,8 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
   function seRute(page,skill='',nivaa=null) {
     const route=[page,skill,nivaa].join('/');
     if(page==='tren' && observedRoute!==route){
-      const fortsett = !observedRoute && active && (!skill || active.id===skill) && (nivaa===null || active.nivaa===nivaa);
+      const fortsett = (diagStartKlar || !observedRoute) && active && (!skill || active.id===skill) && (nivaa===null || active.nivaa===nivaa);
+      diagStartKlar = false;
       if(!fortsett){ active=start(skill,nivaa); skriv(); }
     }
     observedRoute=route;
@@ -157,7 +160,11 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
   function status(id){return statusFor(id,logg);}
   function neste(){return anbefal(ferdigheter,logg);}
   function skillName(id){ return byId.get(id)?.kort || ''; }
-  function skillLink(id){return id.startsWith('grunnlag/')?'#tren/'+id+'/0':'#leksjon/'+id;}
+  function skillLink(id){
+    if (id.startsWith('grunnlag/')) return '#tren/'+id+'/0';
+    const les = leksjonPerFerdighet.get(id);
+    return '#leksjon/'+(les?.nokkel || id);
+  }
   function kanGåVidere(a) {
     return a.ferdig || a.forsok>=2 || (a.forsok===1 && a.hint>0);
   }
@@ -171,17 +178,24 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
   function oppgaveflate(a,isDiag) {
     const q=a.opp, f=byId.get(a.id), choice=q.type==='valg';
     const valg = choice?q.valg.map((v,i)=>`<label class="valg-rad"><input type="radio" name="valg" value="${i}" ${a.raw===v?'checked':''} required><span>${mathHtml(v)}</span></label>`).join(''):'';
+    const tallinje = q.type==='intervall' && a.feedback && (a.forsok>0 || a.fasit)
+      ? tallinjeMarkup({elev: a.forsok>0 ? (a.sisteSvar ?? a.raw) : null, fasit: q.svar})
+      : '';
+    const nesteErSlutt = isDiag && diag
+      ? nesteKartlegging(ferdigheter, [...diag.svar, {id:a.id,nivaa:a.nivaa,riktig:a.riktig,skipped:false}], diagMaks).ferdig
+      : false;
     return `<section class="practice-card" aria-labelledby="opp-tittel">
-      <div class="exercise-line"><span>${isDiag?'Kartlegging':e(veier[a.nivaa])}</span><span>${e(f.kort)}</span></div>
+      <div class="exercise-line"><span>${isDiag?`Kartlegging · ${e(veier[a.nivaa])}`:e(veier[a.nivaa])}</span><span>${e(f.kort)}</span></div>
       ${isDiag?'':'<p class="track">Uten hjelpemidler · Automatisk svarretting</p>'}
       <h2 id="opp-tittel" tabindex="-1">${mathHtml(q.sporsmal)}</h2>
       <form id="sjekk-oving"><fieldset ${a.ferdig?'disabled':''}><legend>${choice?'Svaralternativer':'Ditt svar'}</legend>
       ${choice?valg:`<input class="answer-input" id="oving-svar" aria-label="Ditt svar" aria-describedby="oving-format" value="${e(a.raw)}" required autocomplete="off" spellcheck="false"><small id="oving-format">${mathHtml(q.format||format[q.type||'tall'])}</small>`}
       ${a.ferdig?'':'<button class="button solid" type="submit">Sjekk svar</button>'}</fieldset></form>
       <div id="oving-feedback" tabindex="-1" role="status" class="${a.feedback?'result-box '+(a.riktig?'success':'try-again'):''}">${mathHtml(a.feedback)}</div>
+      ${tallinje}
       ${hintBox(a,isDiag)}
       ${a.ferdig?`<details class="worked" ${a.fasit?'open':''}><summary>Se utregningen</summary><p>${mathHtml(q.losning)}</p></details>`:''}
-      <div class="next-actions">${a.ferdig || (!isDiag && kanGåVidere(a))?`<button class="button solid" data-next>${isDiag?(diag.index===diagIds.length-1?'Vis oppsummering':'Neste spørsmål'):'Neste oppgave'}</button>`:''}
+      <div class="next-actions">${a.ferdig || (!isDiag && kanGåVidere(a))?`<button class="button solid" data-next>${isDiag?(nesteErSlutt?'Vis oppsummering':'Neste spørsmål'):'Neste oppgave'}</button>`:''}
       ${!isDiag && a.forsok===1 && !kanGåVidere(a)?`<p class="track">${veiledning && q.hint.length?'Åpne et hint eller prøv et nytt svar for å gå videre.':'Prøv et nytt svar for å gå videre.'}</p>`:''}
       ${isDiag && !a.ferdig?'<button class="quiet-control" data-skip>Hopp over spørsmålet</button>':''}</div></section>`;
   }
@@ -196,31 +210,38 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
     if(!active){active=start(fokus,nivaa);skriv();}
     const f=byId.get(active.id);
     const bareGrunn=f.id.startsWith('grunnlag/');
-    const les=bareGrunn?null:kapitler.find(k=>k.id===f.id.split('/')[0])?.leksjoner[Number(f.id.split('/')[1])-1];
+    const les=bareGrunn?null:leksjonPerFerdighet.get(f.id) || null;
     return `<header class="practice-head"><span class="eyebrow">Min øving</span><h1>${e(f.kort)}</h1><p>${e(active.grunn)}</p></header>
     <div class="practice-grid"><div>${oppgaveflate(active,false)}${rutevalg(fokus,nivaa,active)}
     ${lagring?'':'<p role="status">Lagring er blokkert. Økta fungerer så lenge fanen er åpen.</p>'}</div><aside class="practice-help"><h2>Faglig støtte</h2>
     <details ${active.nivaa===0?'open':''}><summary>Kort forklart</summary><p>${mathHtml(f.stotte)}</p></details>
     <details><summary>Ord og begreper</summary><p>${mathHtml(f.ord)}</p></details>
-    ${les?`<details data-eksempel><summary>Gjennomregnet eksempel</summary><p>${mathHtml(les.eksempel)}</p><ol>${les.steg.map(t=>`<li>${mathHtml(t)}</li>`).join('')}</ol></details><a class="text-link" href="#leksjon/${f.id}">Åpne leksjonen</a>`:''}
+    ${les?`<details data-eksempel><summary>Gjennomregnet eksempel</summary><p>${mathHtml(les.eksempel)}</p><ol>${les.steg.map(t=>`<li>${mathHtml(t)}</li>`).join('')}</ol></details><a class="text-link" href="#leksjon/${e(les.nokkel)}">Åpne leksjonen</a>`:''}
     ${f.krav.length?`<h3>Forkunnskaper</h3><ul>${f.krav.map(k=>`<li><a href="#tren/${e(k)}/0">${e(skillName(k))}</a><br><small>${e(f.kravGrunn[k] || '')}</small></li>`).join('')}</ul>`:''}
     <details><summary>Utforsk videre</summary><p>${mathHtml(f.utforsk)}</p></details></aside></div>`;
   }
   function diagSide(){
-    if(!diag)return `<header class="practice-head"><span class="eyebrow">Frivillig kartlegging</span><h1>Finn et startpunkt</h1><p>Fem korte spørsmål om regning, uttrykk, grafer og likninger. Du kan hoppe over spørsmål. Etterpå får du et forslag til hva du kan øve på.</p></header>
-    <section class="pane narrow"><h2>Før du begynner</h2><p>Bruk gjerne kladdeark. Prøv på egen hånd. Svarene brukes til å foreslå øving, og bare denne nettleseren husker dem.</p><div class="actions"><button class="button solid" data-diag-start>Start kartleggingen</button><a class="button outline" href="#tren">Gå direkte til øving</a></div></section>`;
-    if(diag.index>=diagIds.length){
-      const first = diag.svar.find(r=>!r.riktig)?.id;
-      const next = first?{id:first,nivaa:0}:neste();
-      return `<header class="practice-head"><span class="eyebrow">Kartlegging</span><h1>Ditt startpunkt</h1><p>Hvert spørsmål gir ett holdepunkt. Videre øving og repetisjon gir et sikrere bilde.</p></header>
-      <section class="pane narrow"><h2>Forslag til første økt</h2><p>${e(skillName(next.id))}</p><a class="button solid" href="#tren/${e(next.id)}">Øv på denne ferdigheten</a>
-      <ul class="diag-result">${diag.svar.map(r=>`<li><a href="#tren/${e(r.id)}">${e(skillName(r.id))}</a><span>${r.skipped?'Hoppet over':r.riktig?'Riktig på kartleggingen':'Prøv med støtte'}</span></li>`).join('')}</ul>
+    if(!diag)return `<header class="practice-head"><span class="eyebrow">Adaptiv kartlegging</span><h1>Finn ditt startpunkt</h1><p>Opptil ${diagMaks} adaptive spørsmål som justerer tema og nivå etter svarene dine underveis. Du kan hoppe over spørsmål når som helst.</p></header>
+    <section class="pane narrow"><h2>Før du begynner</h2><p>Bruk gjerne kladdeark og prøv uten hjelpemidler. Motoren snevrer inn hvor i 1T du har fast grunn og hvor det lønner seg å sette inn støtet. Bare denne nettleseren lagrer svarene.</p><div class="actions"><button class="button solid" data-diag-start>Start adaptiv kartlegging</button><a class="button outline" href="#tren">Gå direkte til øving</a></div></section>`;
+    if(diag.ferdig){
+      const next = diag.anbefaling || nesteKartlegging(ferdigheter, diag.svar, diagMaks);
+      const valgtVei = veier[next.nivaa] || veier[1];
+      return `<header class="practice-head"><span class="eyebrow">Kartlegging fullført</span><h1>Ditt anbefalte startpunkt</h1><p>${e(next.grunn || 'Videre øving og repetisjon gir et stadig sikrere bilde.')}</p></header>
+      <section class="pane narrow"><h2>Forslag til første økt</h2><p><strong>${e(skillName(next.id))}</strong> · ${e(valgtVei)}</p><button type="button" class="button solid" data-diag-apply>Start tilpasset øving her</button>
+      <ul class="diag-result">${diag.svar.map(r=>`<li><a href="#tren/${e(r.id)}">${e(skillName(r.id))} <small>(${e(veier[r.nivaa ?? 1])})</small></a><span>${r.skipped?'Hoppet over':r.riktig?'Løst selvstendig':'Bør øves mer'}</span></li>`).join('')}</ul>
       <button class="quiet-control" data-diag-start>Ta en ny kartlegging</button></section>`;
     }
-    return `<header class="practice-head"><span class="eyebrow">Kartlegging</span><h1>Spørsmål ${diag.index+1} av ${diagIds.length}</h1><progress value="${diag.index}" max="${diagIds.length}" aria-label="Besvarte spørsmål"></progress></header><div class="narrow">${oppgaveflate(diag.task,true)}</div>`;
+    return `<header class="practice-head"><span class="eyebrow">Adaptiv kartlegging</span><h1>Spørsmål ${diag.svar.length+1} av opptil ${diagMaks}</h1><progress value="${diag.svar.length}" max="${diagMaks}" aria-label="Besvarte spørsmål"></progress></header><div class="narrow">${oppgaveflate(diag.task,true)}</div>`;
   }
   function nesteDiag(){
-    if(diag.index<diagIds.length)diag.task=giOppgave(diagIds[diag.index],0,'');
+    const steg = nesteKartlegging(ferdigheter, diag.svar, diagMaks);
+    diag.ferdig = steg.ferdig;
+    if (steg.ferdig) {
+      diag.anbefaling = steg;
+      diag.task = null;
+    } else {
+      diag.task = giOppgave(steg.id, steg.nivaa, '');
+    }
   }
   function bindOving(root,page,fokus,nivaa,rerender){
     const isDiag=page==='kartlegging';
@@ -230,9 +251,19 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
       if(focusTo)root.querySelector(focusTo)?.focus({preventScroll:true});
     };
     root.querySelector('[data-diag-start]')?.addEventListener('click',()=>{
-      diag={index:0,svar:[],task:null};nesteDiag();redraw('#opp-tittel');
+      diag={svar:[],ferdig:false,anbefaling:null,task:null};nesteDiag();redraw('#opp-tittel');
     });
-    if(!a || (isDiag && diag.index>=diagIds.length))return;
+    root.querySelector('[data-diag-apply]')?.addEventListener('click',()=>{
+      const next = diag?.anbefaling || nesteKartlegging(ferdigheter, diag?.svar || [], diagMaks);
+      if (next?.id && byId.has(next.id)) {
+        active = giOppgave(next.id, next.nivaa, next.grunn || 'Startpunkt fra den adaptive kartleggingen.');
+        diagStartKlar = true;
+        skriv();
+      }
+      if (location.hash !== '#tren') location.hash = '#tren';
+      else redraw('#opp-tittel');
+    });
+    if(!a || (isDiag && diag?.ferdig))return;
     const input=root.querySelector('#oving-svar');
     input?.addEventListener('input',()=>{a.raw=input.value;skriv();});
     root.querySelectorAll('input[name="valg"]').forEach(el=>el.addEventListener('change',()=>{a.raw=a.opp.valg[Number(el.value)];skriv();}));
@@ -246,10 +277,11 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
           skriv(); redraw('#oving-feedback'); return;
         }
         a.svarnøkkel=check.svarnøkkel;
+        a.sisteSvar=a.raw;
         a.forsok++;
         a.riktig=check.riktig;
         if(!a.riktig){
-          const krav=a.opp.feil?.find(f=>f.tekst===check.melding)?.krav;
+          const krav=a.opp.feil?.find(f=>f.tekst===check.melding)?.krav || check.feilKrav;
           if (!a.feil || (krav && !a.feilKrav)) {
             a.feil=check.melding;
             a.feilKrav=krav;
@@ -272,9 +304,9 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
     });
     const advance=(skipped=false)=>{
       if(isDiag){
-        diag.svar.push({id:a.id,riktig:a.riktig,skipped});diag.index++;nesteDiag();
+        diag.svar.push({id:a.id,nivaa:a.nivaa,riktig:a.riktig,skipped});nesteDiag();
       }else {active=start(fokus,nivaa);skriv();}
-      redraw('#opp-tittel'); if(isDiag && diag.index>=diagIds.length)root.focus();
+      redraw('#opp-tittel'); if(isDiag && diag.ferdig)root.focus();
       window.scrollTo(0,0);
     };
     root.querySelector('[data-next]')?.addEventListener('click',()=>advance());
@@ -287,14 +319,16 @@ export const ferdigheter = [...ferdigheterA,...ferdigheterB,...grunnlag].map(f=>
       else if(a.forsok!==1 || kanGåVidere(a)){active=start(fokus,nivaa);skriv();redraw('#opp-tittel');}
     });
   }
-  function kart(){
+  function kart(leksjonsAktivitet = new Set()){
     const group=(name,skills)=>{
       return `<section class="map-section"><h3>${e(name)}</h3><ul>${skills.map(f=>{
         const st=status(f.id);
-        return `<li><a href="#tren/${f.id}"><span>${e(f.kort)}</span><small>${st.forfalt?'Tid for repetisjon':e(st.navn)}</small></a>${f.krav.length?`<span class="prereq">Bygger på ${f.krav.map(k=>`<a href="${skillLink(k)}">${e(skillName(k))}</a>`).join(', ')}</span>`:''}</li>`;
+        const harLeksjon=st.trinn===0 && leksjonsAktivitet instanceof Set && leksjonsAktivitet.has(f.id);
+        const etikett=st.forfalt?'Tid for repetisjon':harLeksjon?'Ikke prøvd i adaptiv øving (leksjon startet)':st.navn;
+        return `<li><a href="#tren/${f.id}"><span>${e(f.kort)}</span><small>${e(etikett)}</small></a>${f.krav.length?`<span class="prereq">Bygger på ${f.krav.map(k=>`<a href="${skillLink(k)}">${e(skillName(k))}</a>`).join(', ')}</span>`:''}</li>`;
       }).join('')}</ul></section>`;
     };
-    return `<section class="pane"><h2>Ferdighetskart</h2><p class="track">Åpne en ferdighet for å øve. Mestring bekreftes med selvstendige løsninger på ulike oppgaver og en ny kontroll tidligst neste døgn.</p><div class="map-grid">${group('Forkunnskaper',ferdigheter.filter(f=>f.id.startsWith('grunnlag/')))}${kapitler.map(k=>group(k.tittel,ferdigheter.filter(f=>f.id.startsWith(k.id+'/')))).join('')}</div></section>`;
+    return `<section class="pane"><h2>Ferdighetsliste (adaptiv øving)</h2><p class="track">Listen viser mestringstrinn fra adaptiv øving i Min øving. Mestring bekreftes med selvstendige løsninger på ulike oppgaver og en ny kontroll tidligst neste døgn. Løste leksjonsoppgaver telles separat under.</p><div class="map-grid">${group('Forkunnskaper',ferdigheter.filter(f=>f.id.startsWith('grunnlag/')))}${kapitler.map(k=>group(k.tittel,ferdigheter.filter(f=>f.id.startsWith(k.id+'/')))).join('')}</div></section>`;
   }
 
 export {kontekst,seRute,trenSide,diagSide,bindOving,kart,neste,status,skillName,nullstillOving};

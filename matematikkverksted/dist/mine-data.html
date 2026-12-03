@@ -1,43 +1,56 @@
 <!DOCTYPE html>
-<html lang="nb">
+<html lang="nb" data-course="1T">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Del eller flytt progresjon · Matematikkverksted 1T</title>
-<link rel="stylesheet" href="./stil.css">
-<link rel="stylesheet" href="./1t-data.css">
-<script type="module" src="./mine-data.mjs"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f4">
+  <title>Del eller flytt progresjon · Matematikkverksted 1T</title>
+  <script src="./tema-init.js"></script>
+  <link rel="stylesheet" href="./felles.css">
+  <link rel="stylesheet" href="./stil.css">
+  <link rel="stylesheet" href="./1t-data.css">
+  <script type="module" src="./mine-data.mjs"></script>
+  <script type="module" src="./skall.js"></script>
 </head>
 <body>
-<a class="skip" href="#innhold">Hopp til innhold</a>
-<header class="top"><a class="brand" href="./index.html"><span class="brandmark" aria-hidden="true">ƒ</span><span>Matematikk<span class="brandlight">verksted</span></span><span class="top-tag">1T</span></a></header>
-<main id="innhold" class="data-main stack">
-<nav class="breadcrumb" aria-label="Sti"><a href="./index.html#progresjon">Min progresjon</a><span aria-hidden="true">/</span> Del eller flytt progresjon</nav>
-<header class="page-head"><h1>Del eller flytt progresjon</h1><p>Lag en kort rapport som du selv kan dele med læreren, eller en privat sikkerhetskopi som du kan bruke på en annen enhet.</p></header>
-<div class="data-grid">
-<section id="del" class="pane" aria-labelledby="del-heading">
-<h2 id="del-heading">Del en elevrapport</h2>
-<p>Det er frivillig å dele. Rapporten inneholder kallenavn, klassekode, eksporttid og oppsummerte øvingsresultater per ferdighet. Svartekst og egne notater utelates.</p>
-<form id="elevrapport" class="stack">
-<label class="field-label" for="klassekode">Klassekode<input id="klassekode" name="klassekode" class="answer-input" maxlength="24" autocomplete="off" required></label>
-<label class="field-label" for="kallenavn">Avtalt kallenavn<input id="kallenavn" name="kallenavn" class="answer-input" maxlength="24" autocomplete="off" required></label>
-<p class="track">Bruk kallenavnet du avtalte med læreren. Klassekoden brukes til gruppering.</p>
-<button class="button solid">Last ned elevrapport</button>
-</form>
-<p id="rapport-status" role="status" class="data-status"></p>
-</section>
-<section id="sikkerhetskopi" class="pane" aria-labelledby="kopi-heading">
-<h2 id="kopi-heading">Flytt egen progresjon</h2>
-<p>Den private kopien inneholder avkryssinger, notater, øvingshistorikk, påbegynt øving og progresjon i andregradsforløpet. Oppbevar den privat.</p>
-<button class="button solid" id="last-ned-kopi">Last ned privat sikkerhetskopi</button>
-<h3>Gjenopprett fra fil</h3>
-<p>Gjenoppretting erstatter din lokale 1T-progresjon. Lukk andre faner med 1T først, og ta gjerne en kopi av det som er lagret her.</p>
-<label class="field-label" for="kopifil">Velg en privat 1T-sikkerhetskopi (.json)</label>
-<input type="file" id="kopifil" accept=".json,application/json">
-<button class="button outline data-restore" id="gjenopprett" disabled>Gjenopprett progresjon</button>
-<p id="kopi-status" role="status" class="data-status"></p>
-</section>
-</div>
-</main>
+  <a class="skip" href="#innhold">Hopp til innhold</a>
+  <header class="top" data-root=".">
+    <div class="top-main">
+      <a class="brand" href="./index.html"><span class="brandmark" aria-hidden="true">ƒ</span><span>Matematikk<span class="brandlight">verksted</span></span><span class="brand-course">1T · Mine data</span></a>
+      <nav class="fagvalg" aria-label="Velg matematikkfag"><a href="./" class="is-parent">1T</a><a href="./1p.html">1P</a><a href="./2p.html">2P</a><a href="./1py-ho.html">1P-Y HO</a><a href="./1py-elektro.html">1P-Y Elektro</a><a href="./s1.html">S1</a><a href="./s2.html">S2</a><a href="./r1.html">R1</a><a href="./r2.html">R2</a></nav>
+      <div class="topactions">
+        <button type="button" class="search-button" id="open-search" data-open-search aria-label="Søk på tvers av alle fag"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span class="search-label">Søk</span><kbd aria-hidden="true">/</kbd></button>
+        <button type="button" class="theme-toggle" id="theme-toggle" data-theme-toggle aria-label="Bytt til mørk modus" aria-pressed="false" title="Bytt mellom lys og mørk modus"><svg class="theme-icon theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><svg class="theme-icon theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><span class="theme-label">Mørk</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="innhold" class="data-main stack">
+    <nav class="breadcrumb" aria-label="Sti"><a href="./index.html#progresjon">Min progresjon</a><span aria-hidden="true">/</span> Del eller flytt progresjon</nav>
+    <header class="page-head"><h1>Del eller flytt progresjon</h1><p>Lag en kort rapport som du selv kan dele med læreren, eller en privat sikkerhetskopi som du kan bruke på en annen enhet.</p></header>
+    <div class="data-grid">
+      <section id="del" class="pane" aria-labelledby="del-heading">
+        <h2 id="del-heading">Del en elevrapport</h2>
+        <p>Det er frivillig å dele. Rapporten inneholder kallenavn, klassekode, eksporttid og oppsummerte øvingsresultater per ferdighet. Svartekst og egne notater utelates.</p>
+        <form id="elevrapport" class="stack">
+          <label class="field-label" for="klassekode">Klassekode<input id="klassekode" name="klassekode" class="answer-input" maxlength="24" autocomplete="off" required></label>
+          <label class="field-label" for="kallenavn">Avtalt kallenavn<input id="kallenavn" name="kallenavn" class="answer-input" maxlength="24" autocomplete="off" required></label>
+          <p class="track">Bruk kallenavnet du avtalte med læreren. Klassekoden brukes til gruppering.</p>
+          <button class="button solid">Last ned elevrapport</button>
+        </form>
+        <p id="rapport-status" role="status" class="data-status"></p>
+      </section>
+      <section id="sikkerhetskopi" class="pane" aria-labelledby="kopi-heading">
+        <h2 id="kopi-heading">Flytt egen progresjon</h2>
+        <p>Den private kopien samler progresjon på tvers av alle sju fag (1T, 1P, 2P, 1P-Y HO, 1P-Y Elektro, R1 og R2): avkryssinger, notater, øvingshistorikk, påbegynt øving, tekstutkast og andregradsforløp. Oppbevar den privat.</p>
+        <button class="button solid" id="last-ned-kopi">Last ned privat sikkerhetskopi</button>
+        <h3>Gjenopprett fra fil</h3>
+        <p>Gjenoppretting erstatter din lokale progresjon for fagene i kopien. Eldre 1T-kopier støttes også og lar øvrige fag stå urørt. Lukk andre faner med Matematikkverksted først, og ta gjerne en sikkerhetskopi av det som er lagret her.</p>
+        <label class="field-label" for="kopifil">Velg en privat sikkerhetskopi (.json)</label>
+        <input type="file" id="kopifil" accept=".json,application/json">
+        <button class="button outline data-restore" id="gjenopprett" disabled>Gjenopprett progresjon</button>
+        <p id="kopi-status" role="status" class="data-status"></p>
+      </section>
+    </div>
+  </main>
 </body>
 </html>

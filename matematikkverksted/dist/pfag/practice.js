@@ -1,8 +1,9 @@
-import { mathHtml } from '../matematikk.js';
+import { harMatte, mathHtml } from '../matematikk.js';
 import { vurder } from '../motor.js';
+import { DAG_MS, TRINN_NAVN_PFAG, beregnMestring, erSelvkorrigert, erSelvstendig } from '../mestring.js';
+import { tallinjeMarkup } from '../tallinje.js';
 
 // One local ledger per course. It contains no name or account; typed answers stay on this device.
-const day = 24 * 60 * 60 * 1000;
 const key = course => `matematikkverksted-${String(course.title).toLowerCase().replace(/[^a-z0-9]/g, '')}-practice-v1`;
 const chapters = course => Array.isArray(course.chapters) ? course.chapters : [];
 const empty = () => ({ chapters: {}, resume: '', diagnostic: null });
@@ -44,26 +45,30 @@ function newTask(r, chapter, level) {
 function observations(r) {
   return r.history.filter(x => x && Number.isFinite(x.time) && [0, 1, 2].includes(x.level));
 }
+function normaliserPfag(x) {
+  return {
+    variant: x.variant || `${x.seed}/${x.level}`,
+    tid: x.time,
+    nivaa: x.level,
+    riktig: Boolean(x.correct),
+    stotte: Boolean(x.hint || x.example || x.solution),
+    forsok: Number(x.tries) || 0
+  };
+}
 function standing(r, now = Date.now()) {
   const history = observations(r);
-  const clean = history.filter(x => x.correct && !x.hint && !x.example && !x.solution && x.tries === 1);
-  const variants = new Set(clean.map(x => x.variant || `${x.seed}/${x.level}`));
-  const latest = history.at(-1);
-  const distinct = clean.filter((x, i) => clean.findIndex(y => (y.variant || `${y.seed}/${y.level}`) === (x.variant || `${x.seed}/${x.level}`)) === i);
-  const readyAt = distinct[1]?.time;
-  const followup = clean.find(x => x.review && readyAt !== undefined && x.time >= readyAt + day);
-  let status = 'Ikke prøvd', due = false;
-  if (history.length) status = history.length === 1 ? 'For lite grunnlag' : 'Under øving';
-  if (variants.size >= 2 && clean.some(x => x.level >= 1)) {
-    status = followup ? 'Bekreftet ved repetisjon' : 'Klar for repetisjon';
-    const base = followup || { time: readyAt };
-    due = now - base.time >= (followup ? 7 * day : day);
-  }
-  // Later supported attempts call for renewed independent practice.
-  if (latest && latest.time > (clean.at(-1)?.time || 0) && (!latest.correct || latest.hint || latest.example || latest.solution || latest.tries > 1)) {
-    status = 'Under øving'; due = false;
-  }
-  return { status, due, attempts: history.reduce((n, x) => n + (x.tries || 0), 0) + (r.active && !r.active.complete ? Number(r.active.tries) || 0 : 0) };
+  const m = beregnMestring(history.map(normaliserPfag), { now });
+  const status = m.trinn === 1 && m.antall === 1 ? 'For lite grunnlag' : TRINN_NAVN_PFAG[m.trinn];
+  return {
+    status,
+    trinn: m.trinn,
+    due: m.forfalt,
+    kompetanse: m.kompetanse,
+    gjenhenting: m.gjenhenting,
+    stabilitetMs: m.stabilitetMs,
+    anbefaltNivaa: m.anbefaltNivaa,
+    attempts: history.reduce((n, x) => n + (x.tries || 0), 0) + (r.active && !r.active.complete ? Number(r.active.tries) || 0 : 0)
+  };
 }
 
 export function noteExample(course, chapter) {
@@ -88,20 +93,38 @@ const levelNames = ['Støtte', 'Øving', 'Utfordring'];
 function recommendation(r) {
   const history = observations(r), last = history.at(-1), current = r.level;
   if (!last) return { level: current, why: 'Start på valgt nivå og prøv selv.' };
-  if (standing(r).due) return { level: Math.max(1, Math.min(current, 2)), why: 'Repetisjon er forfalt. Kontroller ferdigheten med en ny variant uten støtte.' };
-  if (!last.correct) return { level: Math.max(0, current - (last.tries >= 2 ? 1 : 0)), why: 'Forrige variant ble ikke løst. Begynn på samme eller et lettere nivå og prøv igjen.' };
-  if (last.hint || last.example || last.solution || last.tries > 1)
+  const st = standing(r);
+  if (st.due) return { level: Math.max(1, Math.min(current, 2)), why: 'Repetisjon er forfalt. Kontroller ferdigheten med en ny variant uten støtte.' };
+  const normSist = normaliserPfag(last);
+  if (!last.correct) {
+    if (current === 2 && st.kompetanse >= 0.52)
+      return { level: 1, why: 'Utfordringsvarianten ble ikke løst. Sikre kjernemetoden på øvingsnivå først.' };
+    return {
+      level: Math.max(0, current - (last.tries >= 2 || st.kompetanse < 0.30 ? 1 : 0)),
+      why: 'Forrige variant ble ikke løst. Begynn på samme eller et lettere nivå og prøv igjen.'
+    };
+  }
+  if (erSelvkorrigert(normSist))
+    return { level: current, why: 'Du rettet feilen selv på andre forsøk. Kontroller metoden på samme nivå uten hjelp.' };
+  if (last.hint || last.example || last.solution || last.tries > 1) {
+    if (current === 2 && st.kompetanse < 0.58)
+      return { level: 1, why: 'Utfordringsoppgaven krevde støtte. Kontroller metoden på øvingsnivå uten hjelp.' };
     return { level: current, why: 'Forrige svar trengte støtte eller flere forsøk. Kontroller metoden på samme nivå uten hjelp.' };
+  }
   const streak = history.slice(-2);
-  if (current < 2 && streak.length === 2 && streak.every(x => x.correct && !x.hint && !x.example && !x.solution && x.tries === 1 && x.level === current) && streak[0].variant !== streak[1].variant)
+  if (current < 2 && streak.length === 2 && streak.every(x => erSelvstendig(normaliserPfag(x)) && x.level === current) && streak[0].variant !== streak[1].variant)
     return { level: current + 1, why: 'To ulike varianter ble løst selvstendig på første forsøk. Prøv neste nivå.' };
+  if (current === 0 && st.kompetanse >= 0.52 && history.some(x => x.level >= 1))
+    return { level: 1, why: 'Støttesteget gikk fint. Gå tilbake til øvingsnivå og prøv selvstendig.' };
+  if (current === 1 && st.trinn >= 2)
+    return { level: 2, why: 'Du behersker øvingsnivået godt. Prøv neste nivå med utfordring.' };
   return { level: current, why: 'Løs en annen variant selvstendig for å bekrefte metoden.' };
 }
 
 function el(tag, className, value) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (typeof value === 'string' && value.includes('$') && globalThis.window?.katex) node.innerHTML = mathHtml(value);
+  if (typeof value === 'string' && harMatte(value) && (globalThis.window?.katex || globalThis.katex)) node.innerHTML = mathHtml(value);
   else if (value !== undefined) node.textContent = String(value);
   return node;
 }
@@ -116,9 +139,21 @@ function button(parent, label, className, action) {
 }
 function taskShape(chapter, active) {
   const task = chapter.task(active.level, active.seed);
-  const valid = task?.type === 'polynom' ? Array.isArray(task.answer) && task.answer.length > 0 && task.answer.every(Number.isFinite) : Number.isFinite(task?.answer);
+  const valid = task?.type === 'polynom'
+    ? Array.isArray(task.answer) && task.answer.length > 0 && task.answer.every(Number.isFinite)
+    : task?.type === 'intervall'
+      ? Boolean(task.answer && typeof task.answer === 'object')
+      : Number.isFinite(task?.answer);
   if (!valid) throw new Error(`Ugyldig fasit i ${chapter.id}`);
   return task;
+}
+
+function nesteDiagNivaa(results = []) {
+  if (results.length === 0) return 1;
+  if (results.length === 1) return results[0].correct ? 2 : 0;
+  if (results[0].correct && results[1].correct) return 2;
+  if (!results[0].correct && !results[1].correct) return 0;
+  return 1;
 }
 
 export function mountPractice(root, course, chapter, diagnostic = false) {
@@ -131,8 +166,8 @@ export function mountPractice(root, course, chapter, diagnostic = false) {
   if (mode === 'diagnostic') data.diagnostic = diag || { id: chapter.id, index: 0, results: [], done: false, active: null };
   if (!r.active || ![0, 1, 2].includes(r.active.level) || !Number.isInteger(r.active.seed) || r.active.seed < 0 || r.active.seed > 1000)
     newTask(r, chapter, r.level);
-  if (mode === 'diagnostic' && !data.diagnostic.done && (!data.diagnostic.active || data.diagnostic.active.level !== data.diagnostic.index))
-    newTask(data.diagnostic, chapter, data.diagnostic.index);
+  if (mode === 'diagnostic' && !data.diagnostic.done && (!data.diagnostic.active || ![0, 1, 2].includes(data.diagnostic.active.level)))
+    newTask(data.diagnostic, chapter, nesteDiagNivaa(data.diagnostic.results));
   save(); render();
 
   function save() { stored = write(course, data); return stored; }
@@ -145,7 +180,7 @@ export function mountPractice(root, course, chapter, diagnostic = false) {
   }
   function startDiagnostic() {
     mode = 'diagnostic'; data.diagnostic = { id: chapter.id, index: 0, results: [], done: false, active: null };
-    newTask(data.diagnostic, chapter, 0); save(); render();
+    newTask(data.diagnostic, chapter, nesteDiagNivaa([])); save(); render();
   }
   function archive(correct) {
     const a = active();
@@ -192,8 +227,8 @@ export function mountPractice(root, course, chapter, diagnostic = false) {
     const form = add(box, 'form', 'form-row');
     const label = add(form, 'label', '', `Ditt svar${task.unit ? ` (${task.unit})` : ''}`);
     const input = add(label, 'input');
-    input.type = 'text'; input.inputMode = task.type === 'polynom' ? 'text' : 'decimal'; input.autocomplete = 'off';
-    input.placeholder = task.type === 'polynom' ? 'Bruk x, for eksempel 2x^2 + 3' : 'For eksempel 2,5 eller 5/2'; input.value = a.raw || '';
+    input.type = 'text'; input.inputMode = task.type === 'polynom' || task.type === 'intervall' ? 'text' : 'decimal'; input.autocomplete = 'off';
+    input.placeholder = task.type === 'polynom' ? 'Bruk x, for eksempel 2x^2 + 3' : task.type === 'intervall' ? 'For eksempel [-2; 3) eller (-inf; 4]' : 'For eksempel 2,5 eller 5/2'; input.value = a.raw || '';
     input.disabled = a.complete;
     input.addEventListener('input', () => { a.raw = input.value; save(); });
     const submit = add(form, 'button', 'primary', 'Sjekk svar'); submit.type = 'submit'; submit.disabled = a.complete;
@@ -208,12 +243,19 @@ export function mountPractice(root, course, chapter, diagnostic = false) {
         finishTask(true);
       } else {
         const known = task.wrong != null && vurder({ type: task.type || 'tall', svar: task.wrong }, input.value).riktig;
-        a.message = known && task.feedback ? task.feedback : 'Svaret stemmer ikke. Kontroller oppsettet og prøv igjen.';
+        a.message = known && task.feedback ? task.feedback : check.melding;
         if (isDiag) finishTask(false);
         else { save(); render(); root.querySelector?.('input')?.focus(); }
       }
     });
     if (a.message) { const feedback = add(box, 'p', 'feedback', a.message); feedback.setAttribute('role', 'status'); }
+    if (task.type === 'intervall' && (a.tries > 0 || a.solution || a.complete)) {
+      const svg = tallinjeMarkup({ elev: a.tries > 0 ? a.raw : null, fasit: task.answer });
+      if (svg) {
+        const figur = add(box, 'div', 'practice-tallinje');
+        figur.innerHTML = svg;
+      }
+    }
     if (!isDiag && !a.complete) {
       const actions = add(box, 'div', 'form-row');
       if (!a.hint) button(actions, 'Vis hint', 'secondary', () => { a.hint = true; save(); render(); });
@@ -230,7 +272,7 @@ export function mountPractice(root, course, chapter, diagnostic = false) {
       if (isDiag) button(box, data.diagnostic.index < 2 ? 'Neste spørsmål' : 'Se anbefaling', 'primary', () => {
         data.diagnostic.index++;
         if (data.diagnostic.index >= 3) data.diagnostic.done = true;
-        else newTask(data.diagnostic, chapter, data.diagnostic.index);
+        else newTask(data.diagnostic, chapter, nesteDiagNivaa(data.diagnostic.results));
         save(); render();
       });
       else {
@@ -246,13 +288,19 @@ export function mountPractice(root, course, chapter, diagnostic = false) {
   function renderRecommendation(wrapper) {
     add(wrapper, 'h2', '', 'Forslag til neste steg');
     const results = data.diagnostic.results;
-    const firstMiss = results.find(x => !x.correct);
-    const level = firstMiss ? firstMiss.level : 2;
-    const basis = firstMiss ? `Spørsmålet på nivå ${firstMiss.level + 1} ble ikke løst selvstendig på første forsøk.` : 'Alle tre spørsmålene ble løst selvstendig på første forsøk.';
+    const utfordringTreff = results.filter(x => x.level === 2 && x.correct).length;
+    const antallRett = results.filter(x => x.correct).length;
+    const harOrdinaerTreff = results.some(x => x.level >= 1 && x.correct);
+    const level = utfordringTreff >= 2 ? 2 : (antallRett >= 2 && harOrdinaerTreff) ? 1 : 0;
+    const basis = level === 2
+      ? 'Du løste både øvingsnivået og to utfordringsspørsmål selvstendig på første forsøk.'
+      : level === 1
+        ? 'Du viste sikker mestring på øvingsnivå i den adaptive kartleggingen.'
+        : 'Kartleggingen viser at det lønner seg å bygge opp metoden med ekstra støtte først.';
     add(wrapper, 'p', '', `${basis} Begynn med ${['støtte', 'øving', 'utfordring'][level]}, og juster nivået når du ønsker.`);
     button(wrapper, `Start ${['med støtte', 'på øvingsnivå', 'med utfordring'][level]}`, 'primary', () => { mode = 'practice'; openTask(level); });
     button(wrapper, 'Ta kartleggingen på nytt', 'secondary', startDiagnostic);
-    add(wrapper, 'p', 'muted', 'Tre svar gir bare et foreløpig forslag. Nye selvstendige forsøk og repetisjon gir bedre grunnlag.');
+    add(wrapper, 'p', 'muted', 'Tre adaptive svar gir et startforslag. Nye selvstendige forsøk og repetisjon gir sikrere grunnlag.');
   }
   function renderNext(wrapper) {
     const s = standing(r);
@@ -263,7 +311,12 @@ export function mountPractice(root, course, chapter, diagnostic = false) {
       !history.length ? 'Prøv oppgaven og velg hint ved behov.' :
       last && (!last.correct || last.hint || last.solution || last.tries > 1) ? 'Arbeid med feilen i tilbakemeldingen, og løs en ny variant selvstendig.' :
       s.status === 'Klar for repetisjon' ? 'Kom tilbake tidligst i morgen for en kontrollvariant.' :
-      s.status === 'Bekreftet ved repetisjon' ? 'Vedlikehold ferdigheten med en ny variant om en uke.' :
+      s.status === 'Bekreftet ved repetisjon' ? (() => {
+        const dager = Math.max(7, Math.round((s.stabilitetMs || 0) / DAG_MS));
+        return dager <= 8
+          ? 'Vedlikehold ferdigheten med en ny variant om en uke.'
+          : `Vedlikehold ferdigheten med en ny variant om rundt ${dager} dager.`;
+      })() :
       'Løs en annen variant på øvingsnivå eller høyere for å kontrollere metoden.';
     add(wrapper, 'p', '', message);
     if (Array.isArray(chapter.example) && chapter.example.length) {

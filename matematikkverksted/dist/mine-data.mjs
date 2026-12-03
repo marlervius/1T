@@ -1,4 +1,4 @@
-import {byggElevrapport, byggKopi, gjenopprettKopi, normaliserKode, validerKopi} from './1t-data.mjs';
+import {byggElevrapport, byggKopi, gjenopprettKopi, normaliserKode, oppsummerKopi, validerKopi} from './1t-data.mjs';
 
 const $ = id => document.getElementById(id);
 const formatDato = new Intl.DateTimeFormat('nb-NO', {dateStyle:'medium', timeStyle:'short'});
@@ -34,8 +34,12 @@ $('elevrapport').addEventListener('submit', event => {
 
 $('last-ned-kopi').addEventListener('click', () => {
   try {
-    lastNed('1t-privat-sikkerhetskopi.json', byggKopi(localStorage));
-    $('kopi-status').textContent = 'Den private sikkerhetskopien er lastet ned.';
+    const eksportert = byggKopi(localStorage);
+    const info = oppsummerKopi(eksportert);
+    lastNed('matematikkverksted-privat-sikkerhetskopi.json', eksportert);
+    $('kopi-status').textContent = info.fag.length
+      ? `Den private sikkerhetskopien er lastet ned (${info.fag.join(', ')}${info.antallUtkast ? ` · ${info.antallUtkast} utkast` : ''}).`
+      : 'Den private sikkerhetskopien er lastet ned (ingen lagret progresjon ennå).';
   } catch (error) { $('kopi-status').textContent = error.message; }
 });
 
@@ -50,7 +54,12 @@ $('kopifil').addEventListener('change', async event => {
     if (file.size > 20_000_000) throw new Error('Kopifilen er for stor.');
     const kandidat = validerKopi(JSON.parse(await file.text()));
     if (nummer !== valg) return;
-    $('kopi-status').textContent = 'Kopi fra ' + formatDato.format(kandidat.tid) + ' er klar til gjenoppretting.';
+    const info = oppsummerKopi(kandidat);
+    const innholdTekst = info.fag.length
+      ? `Inneholder ${info.fag.join(', ')}${info.antallUtkast ? ` (${info.antallUtkast} utkast)` : ''}.`
+      : 'Ingen lagrede fagdata i filen.';
+    const formatMerknad = info.version === 1 ? ' Eldre 1T-format (v1) – øvrige fag beholdes urørt.' : '';
+    $('kopi-status').textContent = `Kopi fra ${formatDato.format(kandidat.tid)} er klar til gjenoppretting. ${innholdTekst}${formatMerknad}`;
     kopi = kandidat;
     $('gjenopprett').disabled = false;
   } catch (error) {
@@ -61,11 +70,14 @@ $('kopifil').addEventListener('change', async event => {
 $('gjenopprett').addEventListener('click', () => {
   if (!kopi || !confirm('Erstatt progresjonen i denne nettleseren med den valgte kopien?')) return;
   try {
+    const info = oppsummerKopi(kopi);
     gjenopprettKopi(localStorage, kopi);
     try { localStorage.setItem('matematikkverksted-1t-gjenopprettet', String(Date.now())); } catch { /* Progresjonen er allerede lagret. */ }
     $('gjenopprett').disabled = true;
     $('kopifil').value = '';
     kopi = null;
-    $('kopi-status').textContent = 'Progresjonen er gjenopprettet. Du kan nå gå tilbake til 1T.';
+    $('kopi-status').textContent = info.version === 1
+      ? '1T-progresjonen er gjenopprettet fra eldre sikkerhetskopi. Øvrige fag er urørt.'
+      : 'Progresjonen på tvers av fagene er gjenopprettet.';
   } catch (error) { $('kopi-status').textContent = error.message; }
 });

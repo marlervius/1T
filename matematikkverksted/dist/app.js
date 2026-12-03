@@ -1,23 +1,25 @@
-import {kapitler,books,generatorer} from './innhold.js';
+import {kapitler,books,generatorer,normaliserLeksjonNokkel} from './innhold.js';
+import {LESING_VERSJON,lesOgMigrerLesing} from './innhold-migrasjon.js';
 import {labMarkup,mountGraphs} from './graf.js';
 import {escapeHtml as e, mathHtml} from './matematikk.js';
 
 import {chapterFigure,coverFigure} from './figurer.js';
 import {ferdigheter,kontekst,seRute,trenSide,diagSide,bindOving,kart,neste,status,skillName,nullstillOving} from './oving.js';
+import {ferdighetskartMarkup,monterFerdighetskart} from './ferdighetskart.js';
 import {laererSide,monterLaerer,matrise,oppdragSide,monterOppdrag,arkSide} from './laerer.js';
 import {bevisMarkup,monterBevis} from './bevis.js';
+import {seksjonerForFerdighet,ordlisteForFerdighet,vanligeFeilForFerdighet,pdfLenke} from './laereverk-katalog.js';
+import {utregningSide,monterUtregning} from './utregning.js';
 
 const main = document.querySelector('main');
 const navigation = document.querySelector('#navigation');
 const side = document.querySelector('#side-progress');
-const dialog = document.querySelector('#search-dialog');
-const query = document.querySelector('#search');
 const storageKey = 'matematikkverksted-1t-v1';
 const lessons = kapitler.flatMap((kap, c) => kap.leksjoner.map((lesson, i) => ({
-  ...lesson, kap, c, i, key: `${kap.id}/${i+1}`, number: `${c+1}.${i+1}`
+  ...lesson, kap, c, i, key: lesson.nokkel, ferdighetId: lesson.ferdighetId, number: `${c+1}.${i+1}`
 })));
 const tasks = lessons.flatMap(les => les.oppgaver.map((opp,i) => ({
-  ...opp, les, key:`${les.key}/${i+1}`, number:`${les.number}.${i+1}`
+  ...opp, les, key: opp.nokkel, number:`${les.number}.${i+1}`
 })));
 const byTask = new Map(tasks.map(task=>[task.key,task]));
 const booksById = new Map(books.map(book=>[book.id,book]));
@@ -25,10 +27,11 @@ const navItems = [
   ['oversikt','⌂','Oversikt'],
   ['andregrad','∩','Andregradsforløp'],
   ['tren','✎','Min øving'],
+  ['utregning','≡','Steg-for-steg'],
   ['oppgaver','⊞','Oppgavebank'],
   ['progresjon','◔','Min progresjon'],
   ['laerer','▤','Lærerrom'],
-  ['kilder','≡','Kilder og læreplan']
+  ['kilder','§','Kilder og læreplan']
 ];
 const format = new Intl.NumberFormat('nb-NO',{maximumFractionDigits:6});
 const fmt = value => format.format(value);
@@ -42,18 +45,12 @@ let route;
 let trainingChapter = 0;
 let trainingTask = null;
 let storageAvailable = true;
-let state = {done:{},solved:{},notes:{},last:''};
+let state = {versjon: LESING_VERSJON, done:{},solved:{},notes:{},last:''};
 
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
-  if (saved && typeof saved==='object') state = {
-    done:saved.done && typeof saved.done==='object' ? saved.done : {},
-    solved:saved.solved && typeof saved.solved==='object' ? saved.solved : {},
-    notes:saved.notes && typeof saved.notes==='object' ? saved.notes : {},
-    last:typeof saved.last==='string' ? saved.last : ''
-  };
-} catch {
-  storageAvailable = false;
+{
+  const lastet = lesOgMigrerLesing(localStorage, storageKey);
+  state = lastet.data;
+  storageAvailable = lastet.lagringTilgjengelig;
 }
 function save(){
   try {localStorage.setItem(storageKey,JSON.stringify(state));}
@@ -71,6 +68,16 @@ const complete = c => lessons.filter(l=>l.c===c && state.done[l.key]).length;
 const progressCount = () => lessons.filter(l=>state.done[l.key]).length;
 const checkedCount = () => tasks.filter(t=>typeof t.svar==='number' && state.solved[t.key]).length;
 const comparedCount = () => tasks.filter(t=>typeof t.svar!=='number' && state.solved[t.key]).length;
+function leksjonsAktivitet(){
+  const aktiv=new Set();
+  for(const les of lessons){
+    if(state.done[les.key]) aktiv.add(les.ferdighetId);
+  }
+  for(const task of tasks){
+    if(state.solved[task.key]) aktiv.add(task.les.ferdighetId);
+  }
+  return aktiv;
+}
 const bar = (value,max,label) => `<progress value="${value}" max="${max}" aria-label="${e(label)}"></progress>`;
 function navLink(id, icon, text, active, ch=false, checked=false){
   return `<a class="nav-item${ch?' nav-chapter':''}" href="#${id}"${active?' aria-current="page"':''}><span class="nav-glyph${ch?' nav-num':''}" aria-hidden="true">${icon}</span><span>${e(text)}</span>${checked?'<span class="nav-mark" aria-label="Fullført">✓</span>':''}</a>`;
@@ -95,11 +102,12 @@ function overview(){
     <h1>Matematikk <em>1T</em></h1>
     <p>${tried?`Neste anbefalte ferdighet er <strong>${e(skillName(rec.id))}</strong>.`: 'Utforsk sammenhenger, løs problemer og finn din egen vei gjennom faget.'}</p>
     <div class="actions">${link('#tren',tried?'Fortsett øvingen':'Start en økt','lime')}${link('#kartlegging','Finn mitt startpunkt','hero-link')}</div></div>
-    <a href="#leksjon/derivasjon/1" class="studio-plot" aria-label="Utforsk sekant og tangent i derivasjonslaboratoriet">${coverFigure()}<span>Sekant og tangent <b aria-hidden="true">↗</b></span></a></header>
+    <a href="#leksjon/derivasjon/vekstfart" class="studio-plot" aria-label="Utforsk sekant og tangent i derivasjonslaboratoriet">${coverFigure()}<span>Sekant og tangent <b aria-hidden="true">↗</b></span></a></header>
     <section class="home-section"><div class="section-head"><div><span class="section-kicker">Læreverket</span><h2>Kapitler</h2></div><p>${kapitler.length} kapitler <span class="dotsep">·</span> ${lessons.length} leksjoner</p></div>
     ${last?`<div class="resume-strip"><span>Sist åpnet</span><a href="${lessonUrl(last)}">${e(last.number)} ${e(last.tittel)}</a></div>`:''}
     <a class="featured-course" href="./andregrad.html"><strong>Utforsk andregradsulikheter</strong><span>Faktorisering, nullpunkter, graf og tilpasset øving</span></a>
-    <div class="chapter-grid">${kapitler.map(chapterCard).join('')}</div></section>${footer()}`;
+    <div class="chapter-grid">${kapitler.map(chapterCard).join('')}</div></section>
+    <section class="home-section">${ferdighetskartMarkup(ferdigheter,logg,{kompakt:true,leksjonsAktivitet:leksjonsAktivitet(),tittel:'Ferdighetskart for 1T'})}</section>${footer()}`;
 }
 function lessonRows(kap){
   return `<ol class="chapter-lessons">${lessons.filter(l=>l.kap===kap).map(l=>`<li><a class="row-link" href="${lessonUrl(l)}"><span class="row-num">${l.number}</span><span><strong>${e(l.tittel)}</strong><small>${mathHtml(l.mål)}</small></span><span class="card-arrow" ${state.done[l.key]?'aria-label="Fullført"':'aria-hidden="true"'}>${state.done[l.key]?'✓':'→'}</span></a></li>`).join('')}</ol>`;
@@ -138,21 +146,45 @@ while verdi < 1500:
     verdi = verdi * 1.08
     aar = aar + 1
 print(aar, verdi)`;
+function heftePanel(ferdighetId){
+  const seksjoner = seksjonerForFerdighet(ferdighetId);
+  const ord = ordlisteForFerdighet(ferdighetId);
+  const feil = vanligeFeilForFerdighet(ferdighetId);
+  if(!seksjoner.length && !ord.length) return '';
+  const seksjonKort = seksjoner.map(s=>{
+    const pdfKnapper = [
+      s.pdf?.teori ? `<a class="button outline" href="${e(pdfLenke(s.pdf.teori))}" target="_blank" rel="noopener">Teori og oppgaver (PDF)</a>` : '',
+      s.pdf?.utfordring ? `<a class="button outline" href="${e(pdfLenke(s.pdf.utfordring))}" target="_blank" rel="noopener">Ekstra utfordring (PDF)</a>` : '',
+      s.pdf?.fasit ? `<a class="button outline" href="${e(pdfLenke(s.pdf.fasit))}" target="_blank" rel="noopener">Fasit (PDF)</a>` : ''
+    ].filter(Boolean).join('');
+    const sjekk = s.hvaKanJeg?.length
+      ? `<details><summary>Hva kan jeg? (${s.hvaKanJeg.length} sjekkpunkter)</summary><ul>${s.hvaKanJeg.map(k=>`<li>${mathHtml(k.tekst)}</li>`).join('')}</ul></details>`
+      : '';
+    return `<div class="laereverk-seksjon"><h3>${e(s.nr)} ${e(s.tittel)}</h3>${s.undertittel?`<p class="track">${mathHtml(s.undertittel)}</p>`:''}<div class="actions">${pdfKnapper}</div>${sjekk}</div>`;
+  }).join('');
+  const ordHtml = ord.length
+    ? `<details class="laereverk-ordliste"><summary>Mitt språk · ${ord.length} sentrale begreper</summary><dl class="begrep-liste">${ord.map(p=>`<dt>${mathHtml(p.ord)}</dt><dd>${mathHtml(p.forklaring)}</dd>`).join('')}</dl></details>`
+    : '';
+  const feilHtml = feil.length
+    ? `<details class="laereverk-feil"><summary>Vanlige feil å se opp for (${feil.length})</summary><ul>${feil.slice(0,5).map(f=>`<li>${mathHtml(f.tekst)}</li>`).join('')}</ul></details>`
+    : '';
+  return `<section class="pane laereverk-panel"><h2>Hefte for OneNote og begreper</h2><p class="track">Samme fagstoff fra 1T-læreverket som ferdige PDF-hefter for OneNote, begrepskort og typiske fallgruver.</p>${seksjonKort}${ordHtml}${feilHtml}</section>`;
+}
 function lesson(les){
   const prev = lessons[lessons.indexOf(les)-1];
   const next = lessons[lessons.indexOf(les)+1];
   const done = !!state.done[les.key];
-  const skill=ferdigheter.find(f=>f.id===les.key);
+  const skill=ferdigheter.find(f=>f.id===les.ferdighetId);
   const labIds = {'algebra/3':'algebra','likninger/1':'likninger','andregrad/2':'andregrad','funksjoner/3':'funksjoner','polynomdivisjon/3':'polynomdivisjon','derivasjon/1':'derivasjon','trigonometri/1':'trigonometri','trigonometri/2':'trekant','trigonometri/3':'trekant','modellering/2':'modellering'};
-  const lab = labIds[les.key]?labMarkup(labIds[les.key]):'';
-  const skillPanel = '<section class="pane lesson-practice"><h2>Øv på ferdigheten</h2><p>'+mathHtml(skill.utforsk)+'</p><div class="actions">'+link('#tren/'+les.key,'Start tilpasset øving')+'</div><details><summary>Velg læringsvei selv</summary><div class="actions">'+['Ekstra støtte','Ordinær vei','Ekstra utfordring'].map((v,i)=>link('#tren/'+les.key+'/'+i,v,'outline')).join('')+'</div></details></section>';
+  const lab = labIds[les.ferdighetId]?labMarkup(labIds[les.ferdighetId]):'';
+  const skillPanel = '<section class="pane lesson-practice"><h2>Øv på ferdigheten</h2><p>'+mathHtml(skill.utforsk)+'</p><div class="actions">'+link('#tren/'+les.ferdighetId,'Start tilpasset øving')+'</div><details><summary>Velg læringsvei selv</summary><div class="actions">'+['Ekstra støtte','Ordinær vei','Ekstra utfordring'].map((v,i)=>link('#tren/'+les.ferdighetId+'/'+i,v,'outline')).join('')+'</div></details></section>';
   return crumb(`<a href="${chapterUrl(les.kap)}">${e(les.kap.tittel)}</a>`,e(les.number))+title(`Leksjon ${les.number}`,les.tittel,les.mål)+
     `<div class="lesson-grid"><div class="stack">
       <section class="pane"><h2>Teori</h2><details class="les-stotte"><summary>Les en kortere forklaring</summary><p>${mathHtml(skill.stotte)}</p><p>${mathHtml(skill.ord)}</p></details>${les.teori.map(t=>`<p>${mathHtml(t)}</p>`).join('')}<div class="math-display">${mathHtml(les.regel, true)}</div></section>
       <section class="pane"><h2>Gjennomregnet eksempel</h2><p><strong>${mathHtml(les.eksempel)}</strong></p><ol class="steps">${les.steg.map(s=>`<li>${mathHtml(s)}</li>`).join('')}</ol>
-      ${les.key==='modellering/3'?`<pre class="code"><code>${e(python)}</code></pre><p>Kjør koden i Python. Endre vekstfaktoren og terskelen, og sjekk året før svaret.</p>`:''}</section>
-      ${skillPanel}${lab}${bevisMarkup(les.key)}
-      <section class="pane"><h2>Oppgaver</h2>${tasks.filter(t=>t.les===les).map(exercise).join('')}</section>
+      ${les.ferdighetId==='modellering/3'?`<pre class="code"><code>${e(python)}</code></pre><p>Kjør koden i Python. Endre vekstfaktoren og terskelen, og sjekk året før svaret.</p>`:''}</section>
+      ${skillPanel}${heftePanel(les.ferdighetId)}${lab}${bevisMarkup(les.ferdighetId)}
+      <section class="pane"><h2>Oppgaver</h2><p class="track">Faste leksjonsoppgaver lagres under leksjoner og oppgavebanken. For å oppdatere ferdighetskartet bruker du tilpasset øving over.</p>${tasks.filter(t=>t.les===les).map(exercise).join('')}</section>
       ${les.kilde?`<div class="source-link">Videre lesing hos OpenMathBooks · ${source(les.kilde)}</div>`:''}
       <div class="actions"><button type="button" class="button ${done?'outline':'solid'}" data-complete="${les.key}" aria-pressed="${done}">${done?'✓ Fullført':'Merk leksjonen som fullført'}</button></div>
       <div class="actions lesson-next">${prev?link(lessonUrl(prev),'← Forrige leksjon','outline'):'<span></span>'}${next?link(lessonUrl(next),'Neste leksjon →','outline'):link('#progresjon','Se progresjon →','outline')}</div>
@@ -188,8 +220,28 @@ function bank(){
   </div><aside class="pane lesson-aside"><h2>Tren på eksamen</h2><p>Hos OpenMathBooks finner du løsningsforslag til tidligere eksamener.</p>${ext('https://openmath.online/exams/exams','Eksamensløsninger')}</aside></div>${footer()}`;
 }
 function progress(){
-  return crumb('Min progresjon')+title('Arbeidet ditt','Min progresjon','Her ser du fullførte leksjoner, riktige tallsvar og åpne oppgaver du har sammenliknet med løsningsforslaget.')+
-   `<div class="stack">${kart()}<section class="pane"><h2>${progressCount()} av ${lessons.length} leksjoner fullført</h2>${bar(progressCount(),lessons.length,'Fullførte leksjoner')}<p>${checkedCount()} tallsvar er kontrollert automatisk. ${comparedCount()} åpne oppgaver er sammenliknet med løsningsforslaget. Dette viser aktivitet, ikke dokumentert mestring.</p><p><a href="./mine-data.html">Se og administrer mine data →</a></p>
+  const {logg}=kontekst();
+  const aktiv=leksjonsAktivitet();
+  const provd=ferdigheter.filter(f=>status(f.id).trinn>0).length;
+  const bekreftet=ferdigheter.filter(f=>status(f.id).trinn===3).length;
+  const fasteLosninger=checkedCount()+comparedCount();
+  return crumb('Min progresjon')+title('Arbeidet ditt','Min progresjon','Her ser du to separate typer framdrift: adaptiv ferdighetsstatus fra Min øving, og faste leksjonsoppgaver som du har løst i kapitlene.')+
+   `<div class="stack">
+   <section class="pane progress-split" aria-label="Forskjellen på adaptiv øving og faste leksjonsoppgaver">
+     <div class="progress-split-card">
+       <span class="eyebrow">Adaptiv øving · Ferdighetskart</span>
+       <h2>${provd} av ${ferdigheter.length} ferdigheter prøvd</h2>
+       <p>${bekreftet} ${bekreftet===1?'ferdighet':'ferdigheter'} er bekreftet ved repetisjon. Statusen i ferdighetskartet oppdateres bare når du trener med nye varianter i <a href="#tren">Min øving</a>.</p>
+     </div>
+     <div class="progress-split-card">
+       <span class="eyebrow">Leksjoner og faste oppgaver</span>
+       <h2>${progressCount()} av ${lessons.length} leksjoner fullført</h2>
+       <p>${fasteLosninger} ${fasteLosninger===1?'fast oppgave':'faste oppgaver'} er kontrollert eller sammenliknet i leksjonene og oppgavebanken. Disse telles her og endrer ikke mestringstrinnet i ferdighetskartet.</p>
+     </div>
+   </section>
+   ${ferdighetskartMarkup(ferdigheter,logg,{leksjonsAktivitet:aktiv,tittel:'Visuelt ferdighetskart (adaptiv øving)'})}
+   ${kart(aktiv)}
+   <section class="pane"><h2>Leksjoner og faste oppgaver</h2>${bar(progressCount(),lessons.length,'Fullførte leksjoner')}<p>${checkedCount()} tallsvar er kontrollert automatisk. ${comparedCount()} åpne oppgaver er sammenliknet med løsningsforslaget. Dette viser aktivitet i leksjonene, ikke adaptiv mestring.</p><p><a href="./mine-data.html">Se og administrer mine data →</a></p>
    <p class="track">${storageAvailable?'Progresjon og notater lagres i denne nettleseren.':'Nettleseren blokkerer lagring. Framdriften varer mens siden er åpen.'}</p><button type="button" class="button outline" data-reset>Nullstill progresjon på denne enheten</button></section>
    <section class="pane"><h2>Leste leksjoner og arbeid i oppgavebanken per kapittel</h2><ul class="resource-list">${kapitler.map((k,i)=>{
      const problems=tasks.filter(t=>t.les.kap===k);
@@ -214,7 +266,8 @@ function getRoute(){
   if(page==='kartlegging' || page==='oppdrag' || page==='ark')return {page,id};
   const c=kapitler.findIndex(k=>k.id===id);
   const kap=kapitler[c];
-  const les=lessons.find(l=>l.key===`${id}/${lesson}`);
+  const lesNokkel=normaliserLeksjonNokkel(`${id}/${lesson}`);
+  const les=lessons.find(l=>l.key===lesNokkel);
   if(page==='leksjon' && les) return {page,c,kap,les};
   if(page==='kapittel' && kap) return {page,c,kap};
   if(pages.has(page)) return {page,filter:page==='oppgaver' && kap?kap.id:''};
@@ -231,10 +284,12 @@ function render(focus=false){
     if(route.filter){trainingChapter=kapitler.findIndex(k=>k.id===route.filter);newTraining();}
   }
   seRute(route.page,route.fokus,route.nivaa);
-  const views={tren:()=>trenSide(route.fokus,route.nivaa),kartlegging:diagSide,laerer:()=>laererSide(kontekst()),oppdrag:()=>oppdragSide(route.id), ark:()=>arkSide(route.id,ferdigheter),oversikt:overview,kapittel:()=>chapter(route.kap,route.c),leksjon:()=>lesson(route.les),oppgaver:bank,progresjon:progress,kilder:resources};
+  const views={tren:()=>trenSide(route.fokus,route.nivaa),utregning:utregningSide,kartlegging:diagSide,laerer:()=>laererSide(kontekst()),oppdrag:()=>oppdragSide(route.id), ark:()=>arkSide(route.id,ferdigheter),oversikt:overview,kapittel:()=>chapter(route.kap,route.c),leksjon:()=>lesson(route.les),oppgaver:bank,progresjon:progress,kilder:resources};
   main.innerHTML=views[route.page]();
   unmount=mountGraphs(main);
   if(['tren','kartlegging'].includes(route.page))bindOving(main,route.page,route.fokus,route.nivaa,()=>render(false));
+  if(route.page==='utregning')monterUtregning(main);
+  if(['oversikt','progresjon'].includes(route.page))monterFerdighetskart(main);
   if(route.page==='laerer')monterLaerer(main,kontekst());
   if(['ark','oppdrag'].includes(route.page))monterOppdrag(main);
   if(route.page==='leksjon')monterBevis(main);
@@ -305,7 +360,7 @@ main.addEventListener('click',event=>{
   if(!target) return;
   if(target.hasAttribute('data-reset')){
     if(window.confirm('Slette progresjon, øvingshistorikk og notater fra denne nettleseren?')){
-      state={done:{},solved:{},notes:{},last:''};
+      state={versjon:LESING_VERSJON,done:{},solved:{},notes:{},last:''};
       try {
         localStorage.removeItem(storageKey);
         localStorage.removeItem('matematikkverksted-1t-andregrad-v1');
@@ -343,62 +398,6 @@ menuButton.addEventListener('click',()=>{
 navigation.addEventListener('click',ev=>{if(ev.target.closest('a'))closeMenu();});
 document.addEventListener('keydown',ev=>{
   if(ev.key==='Escape' && menuButton.getAttribute('aria-expanded')==='true'){closeMenu();menuButton.focus();}
-});
-function showSearch(){
-  query.value='';
-  dialog.showModal();
-  searchResults();
-  query.focus();
-}
-function searchSnippet(body){
-  const line = body.split('. ')[0];
-  if (line.length <= 110) return line;
-  const parts = line.split('$');
-  let snippet = '';
-  for (const [i, part] of parts.entries()) {
-    const remaining = 109 - snippet.length;
-    if (i % 2 === 1) {
-      if (part.length + 2 > remaining) break;
-      snippet += '$' + part + '$';
-    } else {
-      snippet += part.slice(0, remaining);
-      if (part.length > remaining) break;
-    }
-  }
-  return snippet.trimEnd() + '…';
-}
-function searchResults(){
-  const term=query.value.trim().toLocaleLowerCase('nb');
-  const bits=term.split(/\s+/).filter(Boolean);
-  const getMatches = (list,limit) => list.map(r=>{
-    const head=r.name.toLocaleLowerCase('nb');
-    const body=r.body.toLocaleLowerCase('nb');
-    const score=bits.every(s=>head.includes(s)||body.includes(s)) ? (head.includes(term)?3:0)+bits.filter(s=>head.includes(s)).length : -1;
-    return {...r,score};
-  }).filter(r=>r.score>=0).sort((a,b)=>b.score-a.score).slice(0,limit);
-  const catalog=[
-    {url:'#kartlegging',name:'Kartlegging',body:'Finn et startpunkt med fem spørsmål'},
-    {url:'./klasse.html',name:'Klasseoversikt',body:'Se ferdigheter og støttebehov i innleverte progresjonsrapporter.'},
-    {url:'./mine-data.html',name:'Mine data',body:'Del en ferdighetsrapport eller flytt progresjon til en annen maskin.'},
-    {url:'#laerer',name:'Lærerrom',body:'Arbeidsark, elevoppdrag, differensiering, læreplan og utskrift'},
-    ...ferdigheter.filter(f=>f.id.startsWith('grunnlag/')).map(f=>({url:'#tren/'+f.id,name:f.kort,body:f.stotte})),
-    ...kapitler.map(k=>({url:chapterUrl(k),name:k.tittel,body:k.kort})),
-    ...lessons.map(l=>({url:lessonUrl(l),name:l.tittel,body:[l.mål,l.kap.tittel,...l.teori].join(' ')}))
-  ];
-  const hits=term?getMatches(catalog,12):catalog.slice(0,5);
-  document.querySelector('#search-results').innerHTML=hits.length ? hits.map(r=>`<a class="search-result" href="${r.url}"><strong>${e(r.name)}</strong><small>${mathHtml(searchSnippet(r.body))}</small></a>`).join('') : '<p>Ingen treff. Prøv et annet begrep.</p>';
-}
-document.querySelector('#open-search').addEventListener('click',showSearch);
-document.querySelector('#close-search').addEventListener('click',()=>dialog.close());
-query.addEventListener('input',searchResults);
-dialog.addEventListener('click',event=>{
-  if(event.target===dialog || event.target.closest('a')) dialog.close();
-});
-document.addEventListener('keydown',event=>{
-  if(event.key==='/' && !dialog.open && !event.target.closest('input,textarea,select,[contenteditable]')){
-    event.preventDefault();
-    showSearch();
-  }
 });
 document.querySelector('.skip').addEventListener('click',event=>{
   event.preventDefault();

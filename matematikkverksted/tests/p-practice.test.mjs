@@ -130,3 +130,38 @@ test('kartlegging holder egen oppgave og svar atskilt fra ordinær øving', () =
   assert.equal(data.chapters.tall.history.length, 0);
   assert.equal(data.diagnostic.results.length, 1);
 });
+
+test('adaptiv kartlegging i P/R-fag justerer nivå opp og ned underveis, og bruker automatisk fortegnsdiagnose', () => {
+  // Sterk elev: nivå 1 (rett) -> nivå 2 (rett) -> nivå 2 (rett) -> anbefaler utfordring (nivå 2)
+  store.clear();
+  const dSterk = fixture(one, true);
+  assert.equal(JSON.parse(store.get(key('1P'))).diagnostic.active.level, 1);
+  const fasitDiag = () => {
+    const a = JSON.parse(store.get(key('1P'))).diagnostic.active;
+    return String(chapter.task(a.level, a.seed).answer);
+  };
+  answer(dSterk, fasitDiag()); click(dSterk, 'Neste spørsmål');
+  assert.equal(JSON.parse(store.get(key('1P'))).diagnostic.active.level, 2);
+  answer(dSterk, fasitDiag()); click(dSterk, 'Neste spørsmål');
+  assert.equal(JSON.parse(store.get(key('1P'))).diagnostic.active.level, 2);
+  answer(dSterk, fasitDiag()); click(dSterk, 'Se anbefaling');
+  assert.match(dSterk.text, /Start med utfordring/);
+
+  // Elev som glipper på Q1 (nivå 1), men klarer Q2 (nivå 0) får ny sjanse på nivå 1 i Q3 og ender på øvingsnivå
+  store.clear();
+  const dMidt = fixture(one, true);
+  answer(dMidt, '99'); click(dMidt, 'Neste spørsmål');
+  assert.equal(JSON.parse(store.get(key('1P'))).diagnostic.active.level, 0);
+  answer(dMidt, fasitDiag()); click(dMidt, 'Neste spørsmål');
+  assert.equal(JSON.parse(store.get(key('1P'))).diagnostic.active.level, 1);
+  answer(dMidt, fasitDiag()); click(dMidt, 'Se anbefaling');
+  assert.match(dMidt.text, /Start på øvingsnivå/);
+
+  // Automatisk fortegnsdiagnose slår inn i ordinær P/R-øving når svaret har motsatt fortegn av fasit
+  store.clear();
+  const ov = fixture(one, false);
+  const aktiv = JSON.parse(store.get(key('1P'))).chapters.tall.active;
+  const riktigVerdi = chapter.task(aktiv.level, aktiv.seed).answer;
+  answer(ov, String(-riktigVerdi));
+  assert.match(ov.text, /fortegnet er motsatt/i);
+});

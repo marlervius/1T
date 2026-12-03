@@ -1,37 +1,49 @@
 .program-page {
   max-width: 78rem;
 }
+
 .program-page > p {
   max-width: 68ch;
 }
+
 .program-lab label {
   display: block;
-  margin: 1rem 0 .35rem;
+  margin: 1rem 0 0.35rem;
   font-weight: 700;
 }
+
 .program-code {
   display: block;
-  background: #f7faff;
-  font: .98rem/1.5 ui-monospace, Consolas, monospace;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font: 0.98rem/1.5 var(--font-mono);
   tab-size: 2;
 }
+
 .program-notes {
   display: block;
 }
+
 .program-result canvas {
   display: block;
   max-width: 100%;
   height: auto;
   margin: 1rem 0;
+  background: var(--canvas-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
 }
+
 .program-result caption {
   text-align: left;
   font-weight: 650;
 }
+
 .program-result .scroll:focus-visible {
-  outline: 3px solid #ba6318;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
+
 .program-result td {
   font-variant-numeric: tabular-nums;
 }

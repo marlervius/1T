@@ -1,9 +1,10 @@
 import { escapeHtml as e, mathHtml as m } from './matematikk.js';
-import { kapitler } from './innhold.js';
+import { leksjonPerFerdighet } from './innhold.js';
+import { byggProve, proveTilHtml, proveTilLatex } from './provegenerator.js';
 
 const planUrl = 'https://www.udir.no/lk20/mat09-02/';
 const veier = ['Ekstra støtte', 'Ordinær vei', 'Ekstra utfordring'];
-const leksjoner = new Map(kapitler.flatMap(k => k.leksjoner.map((l, i) => [k.id + '/' + (i+1), l.tittel])));
+const leksjoner = leksjonPerFerdighet;
 const kilde = (url, tekst) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${e(tekst)}</a>`;
 const r = String.raw;
 
@@ -154,7 +155,7 @@ export function matrise() {
     <div class="lp-table-wrap" tabindex="0" role="region" aria-label="Kompetansemål med leksjoner og oppdrag"><table class="data-table"><caption>Mål, undervisning og arbeid eleven kan vise</caption>
     <thead><tr><th scope="col">Mål i kortform</th><th scope="col">Leksjoner</th><th scope="col">Oppdrag og vurderingsgrunnlag</th></tr></thead>
     <tbody>${plan.map(([maal, ids, id, tegn], i) => `<tr><th scope="row">${i+1}. ${e(maal)}</th>
-      <td><ul>${ids.map(x => `<li><a href="#leksjon/${x}">${e(leksjoner.get(x))}</a></li>`).join('')}</ul></td>
+      <td><ul>${ids.map(x => { const l = leksjoner.get(x); return `<li><a href="#leksjon/${e(l?.nokkel || x)}">${e(l?.tittel || x)}</a></li>`; }).join('')}</ul></td>
       <td><a href="#oppdrag/${id}">${e(oppdrag[id].tittel)}</a><br>${e(tegn)}</td></tr>`).join('')}</tbody></table></div>
     <details><summary>Kjerneelementene i arbeid med oppdragene</summary><ul class="lp-core">${kjerne.map(([t, tekst, id])=>`<li><strong>${e(t)}.</strong> <a href="#oppdrag/${id}">${e(tekst)}</a></li>`).join('')}</ul>
     <p>${kilde(planUrl+'om-faget/kjerneelementer?lang=nob','Kjerneelementene hos Udir')}</p></details>
@@ -206,14 +207,14 @@ function lokalOppfolging(fs, logg) {
     }
   }
   return `<div class="lp-table-wrap" tabindex="0" role="region" aria-label="Øving på denne enheten"><table class="data-table"><thead><tr><th scope="col">Ferdighet</th><th scope="col">Oppgaver</th><th scope="col">Riktig ved første forsøk uten hint</th><th scope="col">Følg opp</th></tr></thead>
-    <tbody>${rader.map(({f,forsok,selv})=>`<tr><th scope="row">${e(f.kort)}</th><td>${forsok.length}</td><td>${selv}</td><td><a href="${leksjoner.has(f.id)?'#leksjon/'+e(f.id):'#tren/'+e(f.id)+'/0'}">${leksjoner.has(f.id)?'Åpne leksjon':'Øv på grunnlaget'}</a></td></tr>`).join('')}</tbody></table></div>
+    <tbody>${rader.map(({f,forsok,selv})=>{ const l = leksjoner.get(f.id); return `<tr><th scope="row">${e(f.kort)}</th><td>${forsok.length}</td><td>${selv}</td><td><a href="${l?'#leksjon/'+e(l.nokkel):'#tren/'+e(f.id)+'/0'}">${l?'Åpne leksjon':'Øv på grunnlaget'}</a></td></tr>`; }).join('')}</tbody></table></div>
     <details><summary>Aktivitet fordelt på kompetansemål</summary><p>En oppgave kan berøre flere mål.</p><ul>${[...deltakelse].sort((a,b)=>a[0]-b[0]).map(([n,antall])=>`<li>Mål ${n} · ${e(plan[n-1][0])} · ${antall} oppgaver</li>`).join('')}</ul></details>
     ${feil.size?`<details><summary>Tilbakemeldinger som er gitt</summary><p>Bruk eksemplene som utgangspunkt for å spørre hva eleven tenkte.</p><ul>${[...feil.values()].sort((a,b)=>b.antall-a.antall).slice(0,8).map(x=>`<li><b>${e(x.f.kort)}</b> · ${m(x.tekst)} (${x.antall})</li>`).join('')}</ul></details>`:''}`;
 }
 
 export function laererSide({ferdigheter,logg=[],veiledning=true}) {
   const start = ferdigheter.find(f=>f.id==='likninger/1') ?? ferdigheter[0];
-  return `<div class="lp-desk"><header class="page-head"><span class="eyebrow">Matematikk 1T</span><h1>Lærerrommet</h1><p>Velg et mål for timen, del en øvingsvei eller følg opp ferdighetene klassen har øvd på.</p><a class="button solid" href="./klasse.html">Åpne klasseoversikten</a></header>
+  return `<div class="lp-desk"><header class="page-head"><span class="eyebrow">Matematikk 1T</span><h1>Lærerrommet</h1><p>Velg et mål for timen, del en øvingsvei, lag prøver med parallelle versjoner eller følg opp ferdighetene klassen har øvd på.</p><div class="actions"><a class="button solid" href="./klasse.html">Åpne klasseoversikten</a><a class="button outline" href="./live.html">Start live klasseromsøkt</a></div></header>
     <div class="lp-desk-grid"><section class="pane lp-builder"><h2>Planlegg en økt</h2>
       <form class="lp-form" data-lp-form><label>Type arbeidsark<select name="modus"><option value="o">Øving i én ferdighet</option><option value="k">Kartlegging av tre ferdigheter</option></select></label>
       <label>Ferdighet<select name="ferdighet">${options(ferdigheter,start?.id)}</select></label>
@@ -228,6 +229,18 @@ export function laererSide({ferdigheter,logg=[],veiledning=true}) {
       <p>Valget gjelder i denne nettleseren. Veilederen bruker forhåndsskrevne spørsmål og hint.</p>
       <h3>Et spørsmål å ta med til tavla</h3><p data-lp-board></p>
       <a class="lp-matrix-link" href="#kilder">Se læreplanmatrisen</a></aside></div>
+    <section class="pane lp-section" data-lp-proverot><h2>Prøve- og arbeidsarkgenerator (A/B/C + LaTeX)</h2><p>Lag parallelle prøveversjoner med ulike tall, automatisk poengsum, kompetansemåloversikt og direkte eksport til LaTeX (<code>stil/laereverk.sty</code>) for OneNote-PDF.</p>
+      <form class="lp-form" data-prove-form>
+        <label>Prøvetittel <input type="text" name="tittel" value="Kapittelprøve i 1T"></label>
+        <label>Varighet (minutter) <input type="number" name="tid" value="60" min="15" max="240"></label>
+        <label>Parallelle versjoner (A, B, C …) <select name="versjoner"><option value="1">1 versjon (A)</option><option value="2" selected>2 versjoner (A og B)</option><option value="3">3 versjoner (A, B og C)</option></select></label>
+        <label>Oppgaver per ferdighet <select name="antall"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+        <fieldset><legend>Velg ferdigheter til prøven</legend><div class="prove-valg">${ferdigheter.filter(f=>!f.id.startsWith('grunnlag/')).slice(0,12).map((f,i)=>`<label><input type="checkbox" name="ferdighet" value="${e(f.id)}"${i<3?' checked':''}> ${e(f.kort)}</label>`).join('')}</div></fieldset>
+        <div class="actions"><button type="submit" class="button solid">Generer prøve</button><button type="button" class="button outline" data-prove-latex>Kopier LaTeX-kode</button></div>
+      </form>
+      <p class="lp-notice" aria-live="polite" data-prove-status></p>
+      <div data-prove-forhandsvis></div>
+    </section>
     <section class="pane lp-section"><h2>Andregradsforløp på 45 minutter</h2><p><strong>Forkunnskaper:</strong> faktorisering, nullpunkter og fortegnet til et produkt. <strong>Mål:</strong> bruke nullpunkter og fortegn til å løse en andregradsulikhet og begrunne løsningen.</p><ol><li>0–5 min: Be elevene finne nullpunktene til (x − 2)(x + 3), og spør hva de forteller om grafen.</li><li>5–15 min: Elevene løser ulikheten i <a href="andregrad.html">andregradsforløpet</a>. De velger støtte eller begynner selvstendig.</li><li>15–25 min: Sammenlign løsningene parvis. Prøv x = 0 og x = 2. Hvorfor behandles endepunktene slik?</li><li>25–35 min: Løs en ny variant. Elevene forklarer hvordan en negativ koeffisient endrer fortegnet.</li><li>35–45 min: Felles oppsummering med fortegnslinje og graf. Avslutt med et individuelt eksempel og be eleven begrunne intervallet.</li></ol><p><strong>Se etter:</strong> om eleven skiller nullpunkter fra løsningsintervall, tester fortegn mellom nullpunktene og vurderer endepunktene.</p></section>
     <section class="pane lp-section"><h2>Forskning og valg i læreverket</h2><ul>
       <li>Adaptiv matematikkundervisning: Et svar kan gi grunnlag for neste spørsmål og relevant støtte. Tersklene i dette læreverket er designvalg som må prøves ut med elever. ${kilde('https://eric.ed.gov/?id=EJ1461689','Yi mfl. (2025)')}</li>
@@ -239,25 +252,42 @@ export function laererSide({ferdigheter,logg=[],veiledning=true}) {
       <div class="lp-projects">${Object.keys(oppdrag).map(oppdragLink).join('')}</div></section>
     <section class="pane lp-section"><h2>Oppfølging på denne enheten</h2><p>Oversikten viser øving lagret i denne nettleseren. På en delt maskin kan flere elevers forsøk inngå.</p>${lokalOppfolging(ferdigheter,logg)}
       <details><summary>Eksempel på oppfølging av en klasse</summary><p><b>Fiktive klassedata.</b> I et tenkt utgangskort med 18 besvarelser beholder sju elever ulikhetstegnet når de deler med et negativt tall. Fire andre løser ulikheten riktig, men gir ingen begrunnelse.</p>
-      <p>La par lage hvert sitt moteksempel til et foreslått feil svar. Be dem forklare snuoperasjonen med en tallinje, og prøv et nytt eksempel alene ved slutten av timen.</p><a href="#leksjon/likninger/3">Åpne leksjonen om ulikheter</a></details></section></div>`;
+      <p>La par lage hvert sitt moteksempel til et foreslått feil svar. Be dem forklare snuoperasjonen med en tallinje, og prøv et nytt eksempel alene ved slutten av timen.</p><a href="#leksjon/${e(leksjoner.get('likninger/3')?.nokkel || 'likninger/3')}">Åpne leksjonen om ulikheter</a></details></section></div>`;
 }
 
-function lesArkvalg(token, fs) {
-  if (typeof token !== 'string' || token.length>180) return null;
+export const ARK_VERSJON = 2;
+const STOTTEDE_ARK_VERSJONER = new Set([1, 2]);
+
+export function byggArkToken({ v = ARK_VERSJON, modus, nivaa, seed, ids }) {
+  return `v${v}~${modus}~${nivaa}~${seed}~${ids.map(s => s.replace('/', '-')).join('.')}`;
+}
+
+export function lesArkvalg(token, fs) {
+  if (typeof token !== 'string' || token.length > 180) return null;
   const deler = token.split('~');
-  if (deler.length!==4) return null;
-  const [modus, nivaa, s, valgte] = deler;
-  if (!['o','k'].includes(modus) || !/^[012]$/.test(nivaa) || !/^\d{1,8}$/.test(s)) return null;
+  let v = 1;
+  let kropp = deler;
+  if (deler.length === 5) {
+    const treff = /^v([1-9]\d*)$/.exec(deler[0]);
+    if (!treff) return null;
+    v = Number(treff[1]);
+    if (!STOTTEDE_ARK_VERSJONER.has(v)) return null;
+    kropp = deler.slice(1);
+  } else if (deler.length !== 4) {
+    return null;
+  }
+  const [modus, nivaa, s, valgte] = kropp;
+  if (!['o', 'k'].includes(modus) || !/^[012]$/.test(nivaa) || !/^\d{1,8}$/.test(s)) return null;
   const ids = valgte.split('.');
-  if (ids.length !== (modus==='k'?3:1) || new Set(ids).size!==ids.length) return null;
-  const skills = ids.map(id=>fs.find(f=>f.id.replace('/','-')===id));
-  return skills.every(Boolean) ? {modus,nivaa:Number(nivaa),seed:Number(s),skills} : null;
+  if (ids.length !== (modus === 'k' ? 3 : 1) || new Set(ids).size !== ids.length) return null;
+  const skills = ids.map(id => fs.find(f => f.id.replace('/', '-') === id));
+  return skills.every(Boolean) ? { v, modus, nivaa: Number(nivaa), seed: Number(s), skills } : null;
 }
 
 export function arkSide(token, ferdigheter) {
   const ark = lesArkvalg(token, ferdigheter);
   if (!ark) return ugyldig('Ukjent arbeidsark');
-  const {modus,nivaa,seed,skills} = ark;
+  const {v,modus,nivaa,seed,skills} = ark;
   const kart = modus==='k';
   const sett = [];
   for (const f of skills) {
@@ -276,7 +306,7 @@ export function arkSide(token, ferdigheter) {
     return `<p>${m(oppgave.sporsmal)}</p>${svarvalg}`;
   }
   const refleksjon = kart?'Velg én av oppgavene. Hva fikk du til selv, og hvilket steg vil du øve mer på?':skills[0].utforsk;
-  return `<article class="lp-elev lp-print-area"><header class="page-head"><span class="eyebrow">${kart?'Kartleggingsark':'Øvingsark'} · ${veier[nivaa]}</span>
+  return `<article class="lp-elev lp-print-area" data-ark-versjon="${v}"><header class="page-head"><span class="eyebrow">${kart?'Kartleggingsark':'Øvingsark'} · ${veier[nivaa]}</span>
       <h1>${kart?'Kartlegging av tre ferdigheter':e(skills[0].kort)}</h1><p>Vis mellomregning og begrunn valgene dine på papir eller i et eget dokument.</p></header>
     <section class="pane"><h2>Oppgaver</h2><ol class="lp-steps lp-sheet">${sett.map(({f,oppgave})=>`<li>${kart?`<strong>${e(f.kort)}</strong>`:''}${sporsmal(oppgave)}<div class="lp-answer-space" aria-hidden="true"></div></li>`).join('')}</ol>
     <h3>${kart?'Egenvurdering':'Utforsk videre'}</h3><p>${m(refleksjon)}</p><div class="lp-answer-space" aria-hidden="true"></div></section>
@@ -308,7 +338,7 @@ export function monterLaerer(root,{ferdigheter,settVeiledning}) {
       arkHash='';
       return;
     }
-    arkHash = `#ark/${kart?'k':'o'}~${nivaa}~${seed}~${ids.map(s=>s.replace('/','-')).join('.')}`;
+    arkHash = `#ark/${byggArkToken({ modus: kart ? 'k' : 'o', nivaa, seed, ids })}`;
     beskjed.textContent='';
     links.innerHTML = `<a class="button solid" href="${e(arkHash)}">Åpne arbeidsark</a>
       <button type="button" class="button outline" data-lp-copy>Kopier arklenke</button>
@@ -339,6 +369,57 @@ export function monterLaerer(root,{ferdigheter,settVeiledning}) {
     }
   });
   oppdater();
+
+  const proveRot = typeof root.querySelector === 'function' ? root.querySelector('[data-lp-proverot]') : null;
+  if (proveRot) {
+    const pForm = proveRot.querySelector('[data-prove-form]');
+    const pStatus = proveRot.querySelector('[data-prove-status]');
+    const pUt = proveRot.querySelector('[data-prove-forhandsvis]');
+    let sisteProve = null;
+
+    const lag = () => {
+      const valgte = [...pForm.querySelectorAll('input[name="ferdighet"]:checked')].map(el => el.value);
+      sisteProve = byggProve({
+        tittel: pForm.elements.tittel.value,
+        varighetMin: Number(pForm.elements.tid.value),
+        versjoner: Number(pForm.elements.versjoner.value),
+        antallPerFerdighet: Number(pForm.elements.antall.value),
+        ferdigheter,
+        valgteIder: valgte,
+        basisSeed: seed * 37 + 101
+      });
+      return sisteProve;
+    };
+
+    pForm.addEventListener('submit', ev => {
+      ev.preventDefault();
+      try {
+        const prove = lag();
+        pStatus.textContent = `Genererte ${prove.versjoner.length} versjon(er) med ${prove.versjoner[0].oppgaver.length} oppgaver (${prove.versjoner[0].totalPoeng} poeng).`;
+        pUt.innerHTML = prove.versjoner.map((v, idx) =>
+          `<details${idx === 0 ? ' open' : ''}><summary>Versjon ${e(v.bokstav)} (${v.totalPoeng} poeng)</summary>${proveTilHtml(prove, { versjonIndeks: idx, medFasit: true })}</details>`
+        ).join('');
+      } catch (err) {
+        pStatus.textContent = err.message;
+      }
+    });
+
+    proveRot.querySelector('[data-prove-latex]')?.addEventListener('click', async () => {
+      try {
+        const prove = sisteProve || lag();
+        const tex = proveTilLatex(prove, { versjonIndeks: 0, medFasit: true });
+        try {
+          await navigator.clipboard.writeText(tex);
+          pStatus.textContent = 'LaTeX-koden for versjon A (med fasit) er kopiert til utklippstavlen.';
+        } catch {
+          pUt.innerHTML = `<textarea rows="10" readonly>${e(tex)}</textarea>`;
+          pStatus.textContent = 'Kopier LaTeX-koden fra feltet under.';
+        }
+      } catch (err) {
+        pStatus.textContent = err.message;
+      }
+    });
+  }
 }
 
 export function monterOppdrag(root) {
