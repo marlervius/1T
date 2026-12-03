@@ -5,3 +5,5 @@ __pycache__/
 *.log
 *.fls
 *.fdb_latexmk
+
+matematikkverksted/dist/pdf/

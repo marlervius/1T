@@ -2175,9 +2175,9 @@ export function vanligeFeilForFerdighet(ferdighetId) {
   return ut;
 }
 
-export function pdfLenke(relativSti, baseUrl = '..') {
+export function pdfLenke(relativSti, baseUrl = '.') {
   if (!relativSti) return '';
-  const renBase = String(baseUrl || '..').replace(/\/+$/, '');
+  const renBase = String(baseUrl || '.').replace(/\/+$/, '');
   const kodet = relativSti.split('/').map(encodeURIComponent).join('/');
   return `${renBase}/${kodet}`;
 }

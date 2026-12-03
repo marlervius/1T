@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node --test tests/*.test.mjs",
+  "buildCommand": "node --test tests/*.test.mjs && if [ -d ../pdf ]; then rm -rf dist/pdf && cp -R ../pdf dist/pdf; fi",
   "outputDirectory": "dist",
   "cleanUrls": true
 }

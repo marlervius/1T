@@ -54,7 +54,7 @@ test('oppslag for ferdighet gir seksjoner, ordliste, vanlige feil og kodet PDF-l
   const feil = vanligeFeilForFerdighet('algebra/1');
   assert.ok(feil.length >= 2);
 
-  const lenke = pdfLenke(s11.pdf.teori, '..');
-  assert.ok(lenke.startsWith('../pdf/01-tall-og-algebra/'));
+  const lenke = pdfLenke(s11.pdf.teori);
+  assert.ok(lenke.startsWith('./pdf/01-tall-og-algebra/'));
   assert.ok(lenke.includes('%20'));
 });
