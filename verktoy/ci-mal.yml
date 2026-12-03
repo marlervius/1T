@@ -1,0 +1,35 @@
+name: Kvalitetssikring – Læreverk og Matematikkverksted
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  webapp-tester:
+    name: Matematikkverksted (Node.js)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Kjør alle enhets- og integrasjonstester
+        run: node --test matematikkverksted/tests/*.test.mjs
+
+  laereverk-kvalitet:
+    name: 1T LaTeX-læreverk og katalogsynk (Python + SymPy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer SymPy
+        run: pip install sympy
+      - name: Kontroller at webkatalogen er synkronisert med kapitler/ og pdf/
+        run: python3 verktoy/koble_verksted.py --sjekk
+      - name: Kontroller alle 23 1T-seksjoner (struktur + SymPy-verifisering)
+        run: |
+          for m in kapitler/*/*/meta.tex; do
+            python3 verktoy/sjekk.py "$(dirname "$m")"
+          done
