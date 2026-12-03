@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="nb" data-course="1T">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Live klasseromsøkt uten elevkontoer. Send ut oppdrag, pause skjermer og vis utvalgte anonyme elevløsninger på tavla.">
+  <meta name="theme-color" content="#f7f7f4">
+  <title>Live klasserom · Matematikkverksted</title>
+  <script src="./tema-init.js"></script>
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="./felles.css">
+  <link rel="stylesheet" href="./stil.css">
+  <link rel="stylesheet" href="./laerer.css">
+  <script defer src="./vendor/katex/katex.min.js"></script>
+  <script type="module" src="./skall.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Hopp til innhold</a>
+  <header class="top" data-root=".">
+    <div class="top-main">
+      <a href="./" class="brand"><span class="brandmark" aria-hidden="true">ƒ</span><span>Matematikk<span class="brandlight">verksted</span></span><span class="brand-course">Live</span></a>
+      <nav class="fagvalg" aria-label="Velg matematikkfag"><a href="./">1T</a><a href="./1p.html">1P</a><a href="./2p.html">2P</a><a href="./1py-ho.html">1P-Y HO</a><a href="./1py-elektro.html">1P-Y Elektro</a><a href="./s1.html">S1</a><a href="./s2.html">S2</a><a href="./r1.html">R1</a><a href="./r2.html">R2</a></nav>
+      <div class="topactions">
+        <button type="button" class="search-button" id="open-search" data-open-search aria-label="Søk på tvers av alle fag"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span class="search-label">Søk</span><kbd aria-hidden="true">/</kbd></button>
+        <button type="button" class="theme-toggle" id="theme-toggle" data-theme-toggle aria-label="Bytt til mørk modus" aria-pressed="false" title="Bytt mellom lys og mørk modus"><svg class="theme-icon theme-icon-moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><svg class="theme-icon theme-icon-sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><span class="theme-label">Mørk</span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" class="narrow-page">
+    <header class="page-head">
+      <span class="eyebrow">Klasseromsorkestrering · Null elevkontoer</span>
+      <h1>Live klasseromsøkt</h1>
+      <p>Start en felles utforskingsøkt med romkode, se hvor elever står fast, sett skjermer på pause og del anonyme elevløsninger på tavla. Fungerer lokalt mellom nettleserfaner uten server, og kan kobles til skolens Supabase.</p>
+    </header>
+    <div class="stack" id="live-app">
+      <section class="pane">
+        <h2>1. Lærer: Start en økt</h2>
+        <form id="live-start-form" class="lp-form">
+          <label>Fag
+            <select name="fag">
+              <option>1T</option><option>1P</option><option>2P</option><option>1P-Y HO</option><option>1P-Y Elektro</option><option>S1</option><option>S2</option><option>R1</option><option>R2</option>
+            </select>
+          </label>
+          <label>Tittel på oppdrag <input name="tittel" type="text" value="Hvilket rektangel vinner?" required></label>
+          <label>Oppgavetekst <textarea name="tekst" rows="3" required>Du har 24 meter list og skal ramme inn et rektangel. Finn arealfunksjonen $A(x)$ og begrunn hvilket rektangel som gir størst areal.</textarea></label>
+          <div class="actions"><button type="submit" class="button solid">Opprett live-økt</button></div>
+        </form>
+        <div id="live-laerer-panel" hidden>
+          <p><strong>Romkode:</strong> <code id="live-romkode"></code> · <span id="live-telling">0 svar</span></p>
+          <div class="actions">
+            <button type="button" class="button outline" id="live-pause">Sett skjermer på pause</button>
+            <button type="button" class="button solid" id="live-tavle-knapp">Vis anonym tavlevisning</button>
+          </div>
+          <div id="live-svar-liste"></div>
+        </div>
+      </section>
+      <section class="pane">
+        <h2>2. Elev: Send inn løsning</h2>
+        <form id="live-elev-form" class="lp-form">
+          <label>Kallenavn (2–24 tegn, uten mellomrom) <input name="kallenavn" type="text" placeholder="f.eks. Sol_42" required></label>
+          <label>Status
+            <select name="status">
+              <option value="underveis">Underveis</option>
+              <option value="fast">Står fast – trenger hjelp</option>
+              <option value="ferdig">Ferdig med utkast</option>
+            </select>
+          </label>
+          <label>Løsning og begrunnelse <textarea name="svar" rows="3" placeholder="Skriv resonnementet ditt her …" required></textarea></label>
+          <div class="actions"><button type="submit" class="button solid">Send til lærer</button></div>
+        </form>
+        <p id="live-elev-status" role="status"></p>
+      </section>
+      <section class="pane" id="live-tavle" hidden aria-label="Anonym tavlevisning">
+        <h2>Anonym tavlevisning</h2>
+        <div id="live-tavle-innhold"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="search-dialog" class="mv-search-dialog" aria-labelledby="search-label"></dialog>
+  <script type="module">
+    import { opprettLiveOkt } from './live.mjs';
+    import { escapeHtml as e, mathHtml as m } from './matematikk.js';
+
+    let okt = null;
+    const kanal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('matematikkverksted-live-v1') : null;
+    const startForm = document.querySelector('#live-start-form');
+    const laererPanel = document.querySelector('#live-laerer-panel');
+    const romEl = document.querySelector('#live-romkode');
+    const tellingEl = document.querySelector('#live-telling');
+    const svarListe = document.querySelector('#live-svar-liste');
+    const pauseBtn = document.querySelector('#live-pause');
+    const tavleBox = document.querySelector('#live-tavle');
+    const tavleInnhold = document.querySelector('#live-tavle-innhold');
+    const elevForm = document.querySelector('#live-elev-form');
+    const elevStatus = document.querySelector('#live-elev-status');
+
+    function tegn() {
+      if (!okt) return;
+      const st = okt.hentTilstand();
+      laererPanel.hidden = false;
+      romEl.textContent = st.romkode;
+      tellingEl.textContent = `${st.antallSvar} svar (${st.antallFast} står fast)${st.pauset ? ' · PAUSET' : ''}`;
+      pauseBtn.textContent = st.pauset ? 'Gjenoppta elevskjermer' : 'Sett skjermer på pause';
+      svarListe.innerHTML = st.svar.length
+        ? `<ul class="resource-list">${st.svar.map(s => `<li><strong>${e(s.kallenavn)}</strong> (${e(s.status)})<p>${m(s.svar)}</p><label><input type="checkbox" data-tavle="${e(s.kallenavn)}"${s.paTavle ? ' checked' : ''}> Vis anonymt på tavla</label></li>`).join('')}</ul>`
+        : '<p class="track">Ingen elevsvar ennå.</p>';
+      const tavle = okt.hentTavlevisning();
+      tavleInnhold.innerHTML = `<h3>${e(tavle.tittel)}</h3><p>${m(tavle.tekst)}</p>` +
+        (tavle.utvalgte.length
+          ? tavle.utvalgte.map(u => `<div class="pane"><strong>${e(u.etikett)}</strong><p>${m(u.svar)}</p></div>`).join('')
+          : '<p class="track">Merk minst ett svar over for å vise det anonymt på tavla.</p>');
+      if (kanal) kanal.postMessage({ type: 'tavle', tavle });
+    }
+
+    startForm.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const fd = new FormData(startForm);
+      okt = opprettLiveOkt({ fag: fd.get('fag'), tittel: fd.get('tittel'), tekst: fd.get('tekst') });
+      tegn();
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (!okt) return;
+      okt.settPauset(!okt.hentTilstand().pauset);
+      tegn();
+    });
+
+    document.querySelector('#live-tavle-knapp').addEventListener('click', () => {
+      tavleBox.hidden = !tavleBox.hidden;
+      tegn();
+    });
+
+    svarListe.addEventListener('change', ev => {
+      const cb = ev.target.closest('[data-tavle]');
+      if (!cb || !okt) return;
+      okt.velgTilTavle(cb.dataset.tavle, cb.checked);
+      tegn();
+    });
+
+    elevForm.addEventListener('submit', ev => {
+      ev.preventDefault();
+      if (!okt) {
+        elevStatus.textContent = 'Start en live-økt over først.';
+        return;
+      }
+      const fd = new FormData(elevForm);
+      try {
+        const res = okt.sendSvar(fd.get('kallenavn'), fd.get('svar'), fd.get('status'));
+        elevStatus.textContent = res.godtatt ? 'Svaret ditt er mottatt!' : res.grunn;
+        tegn();
+      } catch (err) {
+        elevStatus.textContent = err.message;
+      }
+    });
+  </script>
+</body>
+</html>
