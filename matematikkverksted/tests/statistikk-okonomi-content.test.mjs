@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { course as s1 } from '../dist/pfag/s1.js';
-import { course as s2 } from '../dist/pfag/s2.js';
+import { course as statistikk } from '../dist/pfag/statistikk.js';
+import { course as okonomi } from '../dist/pfag/okonomi.js';
 import { vurder } from '../dist/motor.js';
 
-for (const [navn, kurs] of [['S1', s1], ['S2', s2]]) {
-  test(`${navn}: komplett kapittelstruktur, LK20-mål og gyldige 3-nivås oppgavegeneratorer`, () => {
+for (const [navn, kode, kurs] of [
+  ['Statistikk', 'MAT11-01', statistikk],
+  ['Økonomi', 'MAT12-01', okonomi]
+]) {
+  test(`${navn} (${kode}): komplett kapittelstruktur, Udir-mål og gyldige 3-nivås oppgavegeneratorer`, () => {
     assert.equal(kurs.title, navn);
+    assert.ok(kurs.source.includes(kode), `Mangler Udir-kode ${kode} i kilde-URL`);
     assert.equal(kurs.chapters.length, 6);
     for (const ch of kurs.chapters) {
       assert.ok(ch.id && ch.title && ch.summary, `${navn}: mangler metadata i ${ch.id}`);

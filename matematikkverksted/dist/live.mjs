@@ -2,7 +2,7 @@
 // Fungerer både i lokal/offline klasseromsmodus (BroadcastChannel mellom faner) og mot skolens Supabase.
 
 const ROMKODE_ALFABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const GYLDIGE_FAG = ['1T', '1P', '2P', '1P-Y HO', '1P-Y Elektro', 'S1', 'S2', 'R1', 'R2'];
+export const GYLDIGE_FAG = ['1T', '1P', '2P', '1P-Y HO', '1P-Y Elektro', 'Statistikk', 'Økonomi', 'R1', 'R2'];
 export const GYLDIGE_STATUSER = ['underveis', 'fast', 'ferdig'];
 
 export function lagRomkode(tilfeldig = null) {

@@ -4,16 +4,16 @@ import { mathHtml } from '../matematikk.js';
 import { tverrfagBroMarkup } from '../tverrfag-graf.js';
 
 const fag=document.documentElement.dataset.course;
-const courseFiles={'1P':'./1p.js','2P':'./2p.js',S1:'./s1.js',S2:'./s2.js',R1:'./r1.js',R2:'./r2.js','1P-Y HO':'./1py-ho.js','1P-Y Elektro':'./1py-elektro.js'};
+const courseFiles={'1P':'./1p.js','2P':'./2p.js',Statistikk:'./statistikk.js','Økonomi':'./okonomi.js',R1:'./r1.js',R2:'./r2.js','1P-Y HO':'./1py-ho.js','1P-Y Elektro':'./1py-elektro.js'};
 const {course}=await import(courseFiles[fag]);
 const real=fag==='R1'||fag==='R2';
-const samfunn=fag==='S1'||fag==='S2';
+const samfunn=fag==='Statistikk'||fag==='Økonomi';
 const vocational=fag.startsWith('1P-Y');
 const ho=fag==='1P-Y HO';
 const steps=real?(await import('./mellomsteg.js')).mellomsteg[fag.toLowerCase()]:{};
 if (real) (await import('./realfagsutfordringer.js')).addExpressionTasks(course);
 const mountLab=vocational?(await import('./ylabs.js')).mountVocationalLab:real?(await import('./rlabs.js')).mountRealLab:(await import('./labs.js')).mountLab;
-const year=vocational?'Vg1 yrkesfag':{'1P':'Vg1','2P':'Vg2',S1:'Vg2',S2:'Vg3',R1:'Vg2',R2:'Vg3'}[fag];
+const year=vocational?'Vg1 yrkesfag':{'1P':'Vg1','2P':'Vg2',Statistikk:'MAT11-01','Økonomi':'MAT12-01',R1:'Vg2',R2:'Vg3'}[fag];
 const one=fag==='1P';
 const main=document.querySelector('main');
 const nav=document.querySelector('#nav');
@@ -22,7 +22,7 @@ const arr=v=>Array.isArray(v)?v:[v];
 const prose=value=>mathHtml(String(value??''));
 const list=items=>arr(items).map(i=>'<li>'+prose(i)+'</li>').join('');
 const link=(path,text,cls='')=>'<a class="'+cls+'" href="#'+path+'">'+esc(text)+'</a>';
-const labName=vocational?(ho?'Budsjettlaboratorium':'Trigonometrilaboratorium'):{'1P':'Sammenlikn to priser','2P':'Undersøk et datasett',S1:'Pris- og marginalmodell',S2:'Undersøk fordeling og datasett',R1:'Deriverbar i knekkpunktet?',R2:'Integral, areal og akkumulering'}[fag];
+const labName=vocational?(ho?'Budsjettlaboratorium':'Trigonometrilaboratorium'):{'1P':'Sammenlikn to priser','2P':'Undersøk et datasett',Statistikk:'Undersøk fordeling og datasett','Økonomi':'Pris-, rente- og profittmodell',R1:'Deriverbar i knekkpunktet?',R2:'Integral, areal og akkumulering'}[fag];
 const codeWorkshops={rekursjon:'rekursjon',numerisk:'trapes'};
 const labChapters={R1:['derivert'],R2:['integral','fundamentalteorem']};
 const draftKey=id=>'matverk-'+fag+'-utkast-'+id;
@@ -36,7 +36,7 @@ function realPicture(){
 }
 function picture(){
  if(real)return realPicture();
- if(samfunn)return '<figure><svg role="img" aria-label="'+(fag==='S1'?'Kostnad og inntekt som funksjon av mengde':'Normalfordelingskurve med sentralt intervall')+'" viewBox="0 0 360 163">'+(fag==='S1'?'<path d="M28 135H338M28 135V16" stroke="#a9c9c4" fill="none"/><path d="M28 122L320 44" stroke="#f7c682" stroke-width="4" fill="none"/><path d="M28 135Q175 8 322 128" stroke="#abebc0" stroke-width="4" fill="none"/><circle cx="176" cy="71" r="5" fill="white"/><g fill="white"><text x="34" y="20">Kr</text><text x="278" y="154">Mengde (x)</text></g>':'<path d="M20 132H340" stroke="#e4e8ee" fill="none"/><path d="M32 130C90 128 128 24 180 24C232 24 270 128 328 130" stroke="#abebc0" stroke-width="4" fill="#abebc0" fill-opacity=".25"/><path d="M180 24V132" stroke="#f7c682" stroke-dasharray="4 4"/><g fill="white" text-anchor="middle"><text x="180" y="151">μ</text><text x="115" y="151">μ − σ</text><text x="245" y="151">μ + σ</text></g>')+'</svg><figcaption>'+labName+'</figcaption></figure>';
+ if(samfunn)return '<figure><svg role="img" aria-label="'+(fag==='Økonomi'?'Kostnad og inntekt som funksjon av mengde':'Normalfordelingskurve med sentralt intervall')+'" viewBox="0 0 360 163">'+(fag==='Økonomi'?'<path d="M28 135H338M28 135V16" stroke="#a9c9c4" fill="none"/><path d="M28 122L320 44" stroke="#f7c682" stroke-width="4" fill="none"/><path d="M28 135Q175 8 322 128" stroke="#abebc0" stroke-width="4" fill="none"/><circle cx="176" cy="71" r="5" fill="white"/><g fill="white"><text x="34" y="20">Kr</text><text x="278" y="154">Mengde (x)</text></g>':'<path d="M20 132H340" stroke="#e4e8ee" fill="none"/><path d="M32 130C90 128 128 24 180 24C232 24 270 128 328 130" stroke="#abebc0" stroke-width="4" fill="#abebc0" fill-opacity=".25"/><path d="M180 24V132" stroke="#f7c682" stroke-dasharray="4 4"/><g fill="white" text-anchor="middle"><text x="180" y="151">μ</text><text x="115" y="151">μ − σ</text><text x="245" y="151">μ + σ</text></g>')+'</svg><figcaption>'+labName+'</figcaption></figure>';
  if(vocational)return '<figure><svg role="img" aria-label="'+(ho?'Budsjett med tre kostnadsposter':'Rettvinklet trekant med motstående og hosliggende katet')+'" viewBox="0 0 360 163">'+(ho?'<path d="M25 135H335" stroke="#a9c9c4"/><rect x="45" y="40" width="65" height="95" fill="#abebc0"/><rect x="145" y="75" width="65" height="60" fill="#f7c682"/><rect x="245" y="100" width="65" height="35" fill="#d9e7dc"/><g fill="white" text-anchor="middle"><text x="78" y="153">Utstyr</text><text x="178" y="153">Drift</text><text x="278" y="153">Service</text></g>':'<path d="M45 135H310V30Z" stroke="#abebc0" stroke-width="4" fill="none"/><path d="M292 135V117H310" stroke="#f7c682" fill="none"/><path d="M90 135 A45 45 0 0 0 87 118" stroke="#f7c682" fill="none"/><g fill="white"><text x="180" y="153">hosliggende</text><text x="318" y="85">b</text><text x="163" y="72">hypotenus</text><text x="95" y="125">v</text></g>')+'</svg><figcaption>'+labName+'</figcaption></figure>';
  const inner=one?`<path d="M30 131H340M30 131V16" stroke="#a9c9c4" fill="none"/><path d="M30 126L320 24" stroke="#abebc0" stroke-width="4"/><path d="M30 86L320 64" stroke="#f7c682" stroke-width="4"/><circle cx="175" cy="75" r="5" fill="white"/><g fill="white"><text x="34" y="20">Pris (kr)</text><text x="239" y="154">Forbruk (GB)</text></g>`:`<path d="M20 132H340" stroke="#e4e8ee"/><g fill="#f7ce89"><rect x="43" y="100" width="35" height="32"/><rect x="99" y="52" width="35" height="80"/><rect x="155" y="20" width="35" height="112"/><rect x="211" y="68" width="35" height="64"/><rect x="267" y="116" width="35" height="16"/></g><g fill="white" text-anchor="middle">${[10,15,20,25,30].map((n,i)=>'<text x="'+(60+i*56)+'" y="151">'+n+'</text>').join('')}</g>`;
  return '<figure><svg role="img" aria-label="'+(one?'To abonnementer har lik pris der linjene krysser hverandre.':'Reisetid i minutter. Flest elever bruker 20 minutter.')+'" viewBox="0 0 360 163">'+inner+'</svg><figcaption>'+(one?'Når lønner abonnementet seg?':'Hvor lang er en typisk skolevei?')+'</figcaption></figure>';

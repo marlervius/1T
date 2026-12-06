@@ -1,5 +1,5 @@
 // Tverrfaglig kunnskapsgraf (Cross-Course Knowledge Graph) på tvers av alle VGS-fag
-// i Matematikkverkstedet (1T, 1P, 2P, 1P-Y HO, 1P-Y Elektro, S1, S2, R1, R2) + ungdomstrinnsgrunnlag.
+// i Matematikkverkstedet (1T, 1P, 2P, 1P-Y HO, 1P-Y Elektro, Statistikk, Økonomi, R1, R2) + ungdomstrinnsgrunnlag.
 // Støtter tverrfaglig rotårsaksdiagnose («bro-øving») og implisitt repetisjon (implicit review).
 
 import { beregnMestring, DAG_MS } from './mestring.js';
@@ -11,8 +11,8 @@ export const FAG_SIDE = {
   '2P': '2p.html',
   '1P-Y HO': '1py-ho.html',
   '1P-Y Elektro': '1py-elektro.html',
-  'S1': 's1.html',
-  'S2': 's2.html',
+  Statistikk: 'statistikk.html',
+  'Økonomi': 'okonomi.html',
   'R1': 'r1.html',
   'R2': 'r2.html'
 };
@@ -23,8 +23,8 @@ export const FAG_LAGRINGSNOKLER = {
   '2P': 'matematikkverksted-2p-practice-v1',
   '1P-Y HO': 'matematikkverksted-1pyho-practice-v1',
   '1P-Y Elektro': 'matematikkverksted-1pyelektro-practice-v1',
-  'S1': 'matematikkverksted-s1-practice-v1',
-  'S2': 'matematikkverksted-s2-practice-v1',
+  Statistikk: 'matematikkverksted-statistikk-practice-v1',
+  'Økonomi': 'matematikkverksted-okonomi-practice-v1',
   'R1': 'matematikkverksted-r1-practice-v1',
   'R2': 'matematikkverksted-r2-practice-v1'
 };
@@ -68,10 +68,14 @@ export const NODE_ETIKETTER = {
   'R1:logaritmer': 'Logaritmer og eksponentiallikninger (R1)',
   'R1:vektorer': 'Vektorer i planet (R1)',
   'R1:parameter': 'Parameterframstilling i planet (R1)',
-  'S1:algebra': 'Algebra, logaritmer og potenser (S1)',
-  'S1:funksjoner': 'Funksjoner og grenseverdier (S1)',
-  'S1:derivasjon': 'Derivasjon og optimering (S1)',
-  'S1:sannsynlighet': 'Kombinatorikk og sannsynlighet (S1)'
+  'Statistikk:data': 'Data, sentralmål og spredning (Statistikk)',
+  'Statistikk:sannsynlighet': 'Stokastiske forsøk og sannsynlighet (Statistikk)',
+  'Statistikk:variabler': 'Stokastiske variabler og modeller (Statistikk)',
+  'Statistikk:normalfordeling': 'Normalfordeling og sentralgrensesetningen (Statistikk)',
+  'Økonomi:renter': 'Rente på rente, inflasjon og effektiv rente (Økonomi)',
+  'Økonomi:naaverdi': 'Nåverdi, framtidsverdi og sparing (Økonomi)',
+  'Økonomi:funksjoner': 'Potens-, eksponential- og logaritmefunksjoner (Økonomi)',
+  'Økonomi:marginal': 'Vekstfart, derivasjon og profittoptimering (Økonomi)'
 };
 
 // Katalog over tverrfaglige forutsetninger (nøkkel: "<FAG>:<kapittelId>")
@@ -96,42 +100,53 @@ export const TVERRFAG_BROER = {
   '2P:algebra': [{ til: '1T:likninger/1', grunn: 'Praktisk algebra og ulikheter bygger på lineær likningsløsing.' }],
   '2P:okonomi': [{ til: '1P:vekstfaktor', grunn: 'Lån og sparing bygger på eksponentiell vekst med vekstfaktor.' }],
 
-  // S1 -> 1T
-  'S1:algebra': [
-    { til: '1T:algebra/1', grunn: 'Logaritmer er den omvendte operasjonen til potenser og krever trygge potensregler.' },
-    { til: '1T:algebra/3', grunn: 'Faktorisering og kvadratsetninger brukes ved forenkling av algebraiske uttrykk.' }
+  // Statistikk (MAT11-01) -> 1T, 2P og grunnlag
+  'Statistikk:data': [
+    { til: '2P:statistikk', grunn: 'Sentralmål, spredningsmål og grafiske framstillinger utvider statistikken fra 2P.' },
+    { til: '1T:grunnlag/1', grunn: 'Trygg brøk-, prosent- og desimalregning er grunnlaget for frekvenser og spredningsmål.' }
   ],
-  'S1:funksjoner': [
-    { til: '1T:funksjoner/2', grunn: 'Grenseverdier og asymptoter i S1 bygger på rasjonale funksjoner fra 1T.' },
-    { til: '1T:funksjoner/3', grunn: 'Eksponentialfunksjoner danner grunnlaget for økonomiske vekstmodeller.' }
+  'Statistikk:regresjon': [
+    { til: '1T:modellering/1', grunn: 'Lineær regresjon og residualer bygger på lineær modellering fra 1T.' },
+    { til: '1T:funksjoner/1', grunn: 'Stigningstall og konstantledd tolkes direkte i regresjonslinjen.' }
   ],
-  'S1:derivasjon': [
-    { til: '1T:derivasjon/2', grunn: 'Produkt-, kvotient- og kjerneregelen bygger på grunnleggende derivasjon fra 1T.' },
-    { til: '1T:derivasjon/3', grunn: 'Fortegnslinje for den deriverte brukes til å finne optimalt produksjonsnivå.' }
+  'Statistikk:sannsynlighet': [
+    { til: '1T:grunnlag/1', grunn: 'Sannsynlighet, betinget sannsynlighet og total sannsynlighet bygger på eksakt brøkregning.' }
   ],
-  'S1:okonomi': [
-    { til: 'S1:derivasjon', grunn: 'Grensekostnad og grenseinntekt er den deriverte av kostnads- og inntektsfunksjonen.' },
-    { til: '1T:andregrad/2', grunn: 'Overskuddsfunksjoner har ofte parabelform med toppunkt.' }
+  'Statistikk:variabler': [
+    { til: 'Statistikk:sannsynlighet', grunn: 'Sannsynlighetsfordelinger og stokastiske variabler bygger på utfallsrom og sannsynlighetsregler.' }
   ],
-  'S1:sannsynlighet': [{ til: '1T:grunnlag/1', grunn: 'Sannsynlighetsregning og betinget sannsynlighet bygger på eksakt brøkregning.' }],
-  'S1:fordelinger': [{ til: 'S1:sannsynlighet', grunn: 'Binomiske og hypergeometriske fordelinger bygger på kombinatorikk.' }],
+  'Statistikk:normalfordeling': [
+    { til: 'Statistikk:variabler', grunn: 'Normalfordeling og sentralgrensesetningen bygger på forventningsverdi og standardavvik.' }
+  ],
+  'Statistikk:slutning': [
+    { til: 'Statistikk:normalfordeling', grunn: 'Konfidensintervall og hypotesetesting bruker normalfordelingen og standardfeilen $\\sigma/\\sqrt{n}$.' }
+  ],
 
-  // S2 -> S1 og 1T
-  'S2:rekker': [
-    { til: '1T:funksjoner/3', grunn: 'Geometriske rekker og nåverdi bygger på vekstfaktor og eksponentiell utvikling.' },
-    { til: 'S1:algebra', grunn: 'Indeks- og potensregning brukes i summeformler for rekker.' }
+  // Matematikk for økonomi (MAT12-01) -> 1P, 1T og intern progresjon
+  'Økonomi:renter': [
+    { til: '1P:vekstfaktor', grunn: 'Rente på rente, prisindeks og effektiv rente bygger direkte på prosentregning og vekstfaktor.' },
+    { til: '1T:funksjoner/3', grunn: 'Kontinuerlig rente $e^{rt}$ og eksponentiell vekst bygger på eksponentialfunksjoner.' }
   ],
-  'S2:integrasjon': [
-    { til: 'S1:derivasjon', grunn: 'Integrasjon er den omvendte operasjonen til derivasjon.' },
-    { til: '1T:derivasjon/2', grunn: 'Antiderivasjon av polynomer krever sikker beherskelse av potensregelen.' }
+  'Økonomi:naaverdi': [
+    { til: 'Økonomi:renter', grunn: 'Diskontering og nåverdi er den omvendte operasjonen til rente på rente.' },
+    { til: '1T:algebra/1', grunn: 'Negative eksponenter $(1+r)^{-n}$ brukes til å regne om framtidige beløp til nåverdi.' }
   ],
-  'S2:okonomi': [
-    { til: 'S2:integrasjon', grunn: 'Konsument- og produsentoverskudd beregnes med bestemte integraler.' },
-    { til: 'S1:derivasjon', grunn: 'Elastisitet og optimering bygger på derivasjon.' }
+  'Økonomi:rekker': [
+    { til: 'Økonomi:naaverdi', grunn: 'Terminbeløpet i et annuitetslån finnes ved å summere nåverdiene som en geometrisk rekke.' },
+    { til: '1T:funksjoner/3', grunn: 'Geometriske rekker har fast vekstfaktor mellom påfølgende ledd.' }
   ],
-  'S2:normalfordeling': [{ til: 'S1:sannsynlighet', grunn: 'Kontinuerlige fordelinger bygger på grunnleggende sannsynlighetsbegreper.' }],
-  'S2:hypotesetest': [{ til: 'S2:normalfordeling', grunn: 'p-verdier og forkastningsområder beregnes fra fordelingsmodeller.' }],
-  'S2:modellering': [{ til: '1T:modellering/2', grunn: 'Vurdering av modeller og residualer utvider modelleringsarbeidet fra 1T.' }],
+  'Økonomi:funksjoner': [
+    { til: '1T:algebra/1', grunn: 'Naturlige logaritmer er den omvendte operasjonen til eksponentialfunksjoner og bygger på potensregler.' },
+    { til: 'Økonomi:renter', grunn: 'Logaritmer brukes til å løse rente- og doblingstidsproblemer.' }
+  ],
+  'Økonomi:optimering': [
+    { til: '1T:likninger/2', grunn: 'Hjørnepunktene i mulighetsområdet finnes ved å løse lineære likningssystemer.' },
+    { til: '1T:likninger/3', grunn: 'Lineære budsjettvilkår beskrives med ulikheter i planet.' }
+  ],
+  'Økonomi:marginal': [
+    { til: '1T:derivasjon/2', grunn: 'Grensekostnad og grenseinntekt er den deriverte av kostnads- og inntektsfunksjonen.' },
+    { til: '1T:derivasjon/3', grunn: 'Profittoptimering bygger på drøfting og ekstremalpunkter med den deriverte.' }
+  ],
 
   // R1 -> 1T
   'R1:grenser': [

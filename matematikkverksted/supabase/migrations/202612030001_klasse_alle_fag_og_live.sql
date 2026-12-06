@@ -2,10 +2,10 @@
 -- Fullt bakoverkompatibel med 202611190001_klasse_1t.sql (verksted_1t_* forblir urørt).
 begin;
 
--- 1. Tverrfaglig fremdriftstabell for alle 9 fag (1T, 1P, 2P, 1P-Y HO, 1P-Y Elektro, S1, S2, R1, R2)
+-- 1. Tverrfaglig fremdriftstabell for alle 9 fag (1T, 1P, 2P, 1P-Y HO, 1P-Y Elektro, Statistikk, Økonomi, R1, R2)
 create table verksted_1t.fag_fremdrift (
   elev uuid not null references verksted_1t.elever(id) on delete cascade,
-  fag text not null check (fag in ('1T','1P','2P','1P-Y HO','1P-Y Elektro','S1','S2','R1','R2')),
+  fag text not null check (fag in ('1T','1P','2P','1P-Y HO','1P-Y Elektro','Statistikk','Økonomi','R1','R2')),
   revisjon integer not null default 0,
   oppsummering jsonb not null default '[]'::jsonb,
   sist_synket timestamptz not null default now(),
@@ -17,7 +17,7 @@ create table verksted_1t.live_okter (
   id uuid primary key default gen_random_uuid(),
   eier uuid not null references verksted_1t.laerere(bruker) on delete cascade,
   romkode text not null unique check (romkode ~ '^[A-HJ-NP-Z2-9]{6}$'),
-  fag text not null check (fag in ('1T','1P','2P','1P-Y HO','1P-Y Elektro','S1','S2','R1','R2')),
+  fag text not null check (fag in ('1T','1P','2P','1P-Y HO','1P-Y Elektro','Statistikk','Økonomi','R1','R2')),
   oppdrag_tittel text not null check (char_length(oppdrag_tittel) between 1 and 120),
   oppdrag_tekst text not null check (char_length(oppdrag_tekst) between 1 and 2000),
   pauset boolean not null default false,
@@ -57,7 +57,7 @@ declare
   ny_revisjon integer;
 begin
   if elevnokkel is null or elevnokkel !~ '^[a-f0-9]{64}$'
-     or fag_kode not in ('1T','1P','2P','1P-Y HO','1P-Y Elektro','S1','S2','R1','R2')
+     or fag_kode not in ('1T','1P','2P','1P-Y HO','1P-Y Elektro','Statistikk','Økonomi','R1','R2')
      or forventet_revisjon is null or forventet_revisjon < 0
      or jsonb_typeof(fremdrift) is distinct from 'array'
      or jsonb_array_length(fremdrift) > 100

@@ -1,14 +1,14 @@
 import { escapeHtml as e } from './matematikk.js';
 
-export const FAG_REKKEFOLGE = ['1T', '1P', '2P', '1P-Y HO', '1P-Y Elektro', 'S1', 'S2', 'R1', 'R2'];
+export const FAG_REKKEFOLGE = ['1T', '1P', '2P', '1P-Y HO', '1P-Y Elektro', 'Statistikk', 'Økonomi', 'R1', 'R2'];
 
 export const FAG_KONFIG = [
   { fag: '1P', side: '1p.html', modul: './pfag/1p.js', yrkesfag: false },
   { fag: '2P', side: '2p.html', modul: './pfag/2p.js', yrkesfag: false },
   { fag: '1P-Y HO', side: '1py-ho.html', modul: './pfag/1py-ho.js', yrkesfag: true },
   { fag: '1P-Y Elektro', side: '1py-elektro.html', modul: './pfag/1py-elektro.js', yrkesfag: true },
-  { fag: 'S1', side: 's1.html', modul: './pfag/s1.js', yrkesfag: false },
-  { fag: 'S2', side: 's2.html', modul: './pfag/s2.js', yrkesfag: false },
+  { fag: 'Statistikk', side: 'statistikk.html', modul: './pfag/statistikk.js', yrkesfag: false },
+  { fag: 'Økonomi', side: 'okonomi.html', modul: './pfag/okonomi.js', yrkesfag: false },
   { fag: 'R1', side: 'r1.html', modul: './pfag/r1.js', yrkesfag: false },
   { fag: 'R2', side: 'r2.html', modul: './pfag/r2.js', yrkesfag: false }
 ];
@@ -18,8 +18,8 @@ const FAG_LAB_NAVN = {
   '2P': 'Datalaboratorium – undersøk et datasett',
   '1P-Y HO': 'Budsjettlaboratorium',
   '1P-Y Elektro': 'Trigonometrilaboratorium',
-  S1: 'Pris- og marginalmodell',
-  S2: 'Undersøk fordeling og datasett',
+  Statistikk: 'Undersøk fordeling og datasett (MAT11-01)',
+  'Økonomi': 'Pris-, rente- og profittmodell (MAT12-01)',
   R1: 'Laboratorium – deriverbar i knekkpunktet?',
   R2: 'Laboratorium – integral, areal og akkumulering'
 };

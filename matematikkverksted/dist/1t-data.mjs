@@ -19,8 +19,8 @@ export const fagPracticeNokler = {
   '2p': 'matematikkverksted-2p-practice-v1',
   '1pyho': 'matematikkverksted-1pyho-practice-v1',
   '1pyelektro': 'matematikkverksted-1pyelektro-practice-v1',
-  's1': 'matematikkverksted-s1-practice-v1',
-  's2': 'matematikkverksted-s2-practice-v1',
+  'statistikk': 'matematikkverksted-statistikk-practice-v1',
+  'okonomi': 'matematikkverksted-okonomi-practice-v1',
   'r1': 'matematikkverksted-r1-practice-v1',
   'r2': 'matematikkverksted-r2-practice-v1'
 };
@@ -29,8 +29,8 @@ export const fagNavn = {
   '2p': '2P',
   '1pyho': '1P-Y HO',
   '1pyelektro': '1P-Y Elektro',
-  's1': 'S1',
-  's2': 'S2',
+  'statistikk': 'Statistikk',
+  'okonomi': 'Økonomi',
   'r1': 'R1',
   'r2': 'R2'
 };
@@ -41,7 +41,7 @@ export const programmeringNokler = [
   'trapes-notater',
   'trapes-eksakt'
 ];
-const utkastPattern = /^matverk-(?:1P|2P|1P-Y HO|1P-Y Elektro|S1|S2|R1|R2)-utkast-[a-z0-9-]{1,60}$/;
+const utkastPattern = /^matverk-(?:1P|2P|1P-Y HO|1P-Y Elektro|Statistikk|Økonomi|R1|R2)-utkast-[a-z0-9-]{1,60}$/;
 
 export function erGyldigUtkastNokkel(key) {
   return typeof key === 'string' && utkastPattern.test(key);

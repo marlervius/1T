@@ -1060,9 +1060,9 @@ dialog.mv-search-dialog::backdrop,
   }
 }
 
-/* Fagsignaturer for S1 og S2 */
-html[data-course="S1"],
-html[data-course="S2"] {
+/* Fagsignaturer for Statistikk (MAT11-01) og Matematikk for økonomi (MAT12-01) */
+html[data-course="Statistikk"],
+html[data-course="Økonomi"] {
   --course-dark: #23493d;
   --course-accent: #b8ebd0;
   --course-tint: #e6f4ec;
